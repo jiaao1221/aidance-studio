@@ -71,5 +71,5 @@
 
 ## 参考文件
 
-- `demo_req.txt`：原始需求文档（中文）
-- `New_4.html`：Gemini 生成的 618 行 Vue 3 单文件参考（有已知 bug，仅作视觉参考）
+- `reference/original-requirements.txt`：原始需求文档（中文）
+- `reference/gemini-vue3-demo.html`：Gemini 生成的 618 行 Vue 3 单文件参考（有已知 bug，仅作视觉参考）

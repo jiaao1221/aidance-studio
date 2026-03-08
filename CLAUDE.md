@@ -20,8 +20,8 @@ React 18 + TypeScript + Vite 6 + Tailwind CSS 3 + Zustand 5 + react-markdown + L
 - `docs/requirements.md` — 完整产品需求文档
 - `docs/architecture.md` — 技术架构（含完整项目结构树）
 - `docs/progress.md` — 详细工作进度、待做事项、关键决策记录
-- `demo_req.txt` — 原始需求文档（中文）
-- `New_4.html` — Gemini 生成的 Vue 3 参考文件（仅视觉参考，有已知 bug）
+- `reference/original-requirements.txt` — 原始需求文档（中文）
+- `reference/gemini-vue3-demo.html` — Gemini 生成的 Vue 3 参考文件（仅视觉参考，有已知 bug）
 
 ## 核心架构
 - Agent Provider 可插拔：`src/providers/types.ts` 定义接口，`src/providers/registry.ts` 管理注册
