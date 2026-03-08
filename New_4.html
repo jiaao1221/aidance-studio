@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Game Studio Console</title>
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        // 浅色主题配色 (New_1)
+                        lightbg: '#F3F4F6',
+                        lightcyan: '#06B6D4',
+                        lightpink: '#EC4899',
+                        lightpurple: '#8B5CF6',
+                        
+                        // 深色主题配色 (New_0)
+                        darkbg: '#0B0C10',
+                        darkcyan: '#45F3FF',
+                        darkpink: '#F92672',
+                        darkpurple: '#9D4EDD'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { 
+            overflow: hidden; 
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+        .dark ::-webkit-scrollbar-thumb { background: #374151; }
+        .dark ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+
+        /* 玻璃拟物面板：兼容浅色与深色 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+        }
+        .dark .glass-panel {
+            background: rgba(18, 20, 28, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+        }
+
+        /* 打字机光标 */
+        .typing-cursor::after {
+            content: '█';
+            animation: blink 1s step-start infinite;
+            color: #06B6D4;
+            margin-left: 4px;
+        }
+        .dark .typing-cursor::after {
+            color: #45F3FF;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* 发光文字 (游戏预览专用) */
+        .neon-text-cyan { text-shadow: 0 0 10px rgba(69, 243, 255, 0.7); color: #45F3FF;}
+        .neon-text-pink { text-shadow: 0 0 10px rgba(249, 38, 114, 0.7); color: #F92672;}
+        
+        /* 游戏动画 */
+        .cyber-grid {
+            background-image: 
+                linear-gradient(rgba(69, 243, 255, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(69, 243, 255, 0.15) 1px, transparent 1px);
+            background-size: 20px 20px;
+            transform: perspective(500px) rotateX(60deg);
+            transform-origin: bottom;
+            position: absolute;
+            bottom: 0; left: -50%; right: -50%; height: 200%;
+            animation: moveGrid 2s linear infinite;
+        }
+        @keyframes moveGrid {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(20px); }
+        }
+
+        .falling-note { position: absolute; animation: fall 1.5s linear infinite; }
+        @keyframes fall {
+            0% { top: -10%; opacity: 0; }
+            10% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { top: 85%; opacity: 0; transform: scale(1.5); }
+        }
+
+        .bounce { animation: bounce 0.5s infinite alternate; }
+        @keyframes bounce {
+            0% { transform: translateY(0) scale(1); }
+            100% { transform: translateY(-10px) scale(1.05); }
+        }
+
+        .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn {
+            0% { transform: scale(0.5) translate(-50%, -50%); opacity: 0; }
+            100% { transform: scale(1) translate(-50%, -50%); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="w-screen h-screen p-4 flex gap-4 text-sm font-sans bg-lightbg dark:bg-darkbg text-gray-900 dark:text-gray-100">
+    <div id="app" class="w-full h-full flex gap-4 max-w-[1920px] mx-auto" v-cloak>
+        
+        <div class="w-1/4 h-full flex flex-col gap-4">
+            <div class="glass-panel rounded-xl p-5 flex flex-col gap-2 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-lightcyan dark:from-darkcyan to-lightpurple dark:to-darkpurple"></div>
+                
+                <div class="flex justify-between items-center mt-1">
+                    <div class="text-xs text-gray-500 font-mono font-semibold uppercase tracking-wider">Workspace</div>
+                    <button @click="toggleTheme" class="w-7 h-7 rounded bg-gray-200 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 transition">
+                        <i class="fa-solid" :class="isDark ? 'fa-sun text-yellow-400' : 'fa-moon text-blue-500'"></i>
+                    </button>
+                </div>
+
+                <h1 class="text-xl font-bold tracking-wide">AI Game Studio <span class="text-lightcyan dark:text-darkcyan">Console</span></h1>
+                
+                <div class="flex items-center gap-3 mt-2">
+                    <span class="px-2 py-1 bg-white dark:bg-gray-800 rounded text-xs font-mono border border-gray-200 dark:border-gray-700 shadow-sm dark:shadow-none">Version: {{ currentVersion }}</span>
+                    <span class="flex items-center gap-2 text-xs font-bold" :class="isRunning ? 'text-lightcyan dark:text-darkcyan' : 'text-gray-500'">
+                        <i class="fa-solid fa-circle text-[8px]" :class="{'animate-ping': isRunning}"></i>
+                        {{ isRunning ? 'RUNNING' : 'IDLE' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl p-5 flex flex-col gap-4 flex-1">
+                <div>
+                    <h2 class="text-sm font-semibold mb-2 flex items-center gap-2 text-gray-700 dark:text-gray-300">
+                        <i class="fa-solid fa-cube text-lightpurple dark:text-darkpurple"></i> 初始产品需求
+                    </h2>
+                    <textarea v-model="initialPrompt" readonly 
+                              class="w-full h-24 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-gray-600 dark:text-gray-400 font-mono text-xs focus:outline-none resize-none shadow-inner"></textarea>
+                </div>
+
+                <div class="flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-sm font-semibold flex items-center gap-2 text-gray-800 dark:text-gray-200">
+                            <i class="fa-solid fa-wand-magic-sparkles text-lightpink dark:text-darkpink"></i> 需求变更
+                        </h2>
+                    </div>
+                    <textarea v-model="iterationPrompt" :disabled="isRunning" 
+                              class="w-full flex-1 bg-white dark:bg-[#0A0B10] border border-gray-300 dark:border-gray-700 rounded-lg p-3 text-gray-900 dark:text-white font-mono text-xs focus:outline-none focus:border-lightcyan dark:focus:border-darkcyan transition-all resize-none shadow-sm dark:shadow-inner" 
+                              placeholder="输入你想让 AI 修改的内容..."></textarea>
+                    
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button v-for="tag in presetTags" :key="tag" @click="fillTemplate(tag)" 
+                                class="px-3 py-1 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 shadow-sm dark:shadow-none transition-colors">
+                            {{ tag }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-auto flex flex-col gap-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button @click="generateProject" :disabled="isRunning" 
+                                class="py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg font-semibold text-gray-700 dark:text-gray-200 shadow-sm dark:shadow-none transition-all active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2">
+                            <i class="fa-solid fa-rotate-right"></i> 重置演示
+                        </button>
+                        <button @click="rollbackVersion" :disabled="isRunning || currentVersion === 'v1.0'" 
+                                class="py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg font-semibold text-gray-700 dark:text-gray-200 shadow-sm dark:shadow-none transition-all active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left"></i> 回退版本
+                        </button>
+                    </div>
+                    <button @click="iterateProject" :disabled="isRunning || !iterationPrompt" 
+                            class="w-full py-3 bg-lightcyan dark:bg-darkcyan text-white dark:text-darkbg hover:bg-cyan-500 dark:hover:bg-cyan-300 rounded-lg font-bold transition-all shadow-md dark:shadow-[0_0_15px_rgba(69,243,255,0.4)] active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-microchip"></i> 开始迭代构建
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-[40%] h-full flex flex-col gap-4">
+            
+            <div class="glass-panel rounded-xl p-5">
+                <h2 class="text-xs text-gray-500 font-bold mb-4 tracking-wider uppercase">Pipeline Status</h2>
+                
+                <div class="flex justify-between relative z-0 px-2">
+                    <div class="absolute top-1/2 left-0 w-full h-1 bg-gray-200 dark:bg-gray-800 -z-10 -translate-y-1/2 rounded"></div>
+                    <div class="absolute top-1/2 left-0 h-1 bg-lightcyan dark:bg-darkcyan -z-10 -translate-y-1/2 transition-all duration-700 rounded" 
+                         :style="{ width: pipelineProgress + '%' }"></div>
+                    
+                    <div v-for="(step, index) in pipelineSteps" :key="index" class="flex flex-col items-center gap-2">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300"
+                             :class="[ 
+                                step.status === 'done' ? 'bg-lightcyan text-white dark:bg-darkcyan dark:text-darkbg shadow-md dark:shadow-[0_0_10px_rgba(69,243,255,0.6)]' : 
+                                step.status === 'running' ? 'bg-white dark:bg-darkbg border-2 border-lightcyan dark:border-darkcyan text-lightcyan dark:text-darkcyan animate-pulse shadow-sm' : 
+                                'bg-white dark:bg-darkbg border border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500' 
+                             ]">
+                            <i v-if="step.status === 'done'" class="fa-solid fa-check"></i>
+                            <span v-else>{{ index + 1 }}</span>
+                        </div>
+                        <span class="text-[10px] font-mono font-semibold text-center w-14" 
+                              :class="step.status === 'running' ? 'text-lightcyan dark:text-darkcyan' : (step.status === 'done' ? 'text-gray-800 dark:text-gray-300' : 'text-gray-400 dark:text-gray-600')">
+                            {{ step.name }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl flex-1 flex flex-col overflow-hidden">
+                
+                <div class="flex border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50">
+                    <button v-for="agent in agents" :key="agent.id" @click="activeAgent = agent.id" 
+                            class="flex-1 py-3 px-2 flex flex-col items-center gap-1 transition-colors border-b-2"
+                            :class="activeAgent === agent.id ? 'border-lightcyan dark:border-darkcyan bg-white dark:bg-gray-800/50 text-gray-900 dark:text-white shadow-sm dark:shadow-none z-10' : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/30'">
+                        <div class="flex items-center gap-2">
+                            <i :class="agent.icon" class="text-lg" :class="activeAgent === agent.id ? agent.colorClass : ''"></i>
+                            <span class="font-semibold text-xs">{{ agent.name }}</span>
+                        </div>
+                        <div class="text-[10px] flex items-center gap-1 font-mono">
+                            <i v-if="agent.status === 'Running'" class="fa-solid fa-spinner fa-spin" :class="agent.colorClass"></i>
+                            <span :class="agent.status === 'Completed' ? 'text-emerald-600 dark:text-green-400' : (agent.status === 'Running' ? agent.colorClass : 'text-gray-400 dark:text-gray-600')">
+                                [{{ agent.status }}]
+                            </span>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="flex-1 p-6 overflow-y-auto relative bg-white dark:bg-[#0d0f16]" id="agentContentContainer">
+                    <div v-for="agent in agents" :key="agent.id" v-show="activeAgent === agent.id" class="h-full flex flex-col">
+                        
+                        <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
+                            <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <i :class="agent.icon" :class="agent.colorClass"></i> {{ agent.roleDesc }}
+                            </h3>
+                            
+                            <div class="flex bg-gray-100 dark:bg-gray-800 p-0.5 rounded text-[11px] font-medium">
+                                <button class="px-3 py-1 rounded transition" :class="!viewingHistory ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500'" @click="viewingHistory = false">当前输出</button>
+                                <button class="px-3 py-1 rounded transition" :class="viewingHistory ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500'" @click="viewingHistory = true">v1.0 历史</button>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
+                            <div class="inline-block px-2.5 py-1 bg-gray-50 dark:bg-gray-800 rounded text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-3 border border-gray-200 dark:border-gray-700">
+                                <i class="fa-solid fa-file-export mr-1"></i> {{ agent.deliverable }}
+                            </div>
+                            
+                            <div class="whitespace-pre-wrap font-mono" :class="{'typing-cursor': agent.status === 'Running'}">
+                                <template v-if="!viewingHistory">{{ agent.content }}</template>
+                                <template v-else>{{ agent.historyContent }}</template>
+                                <span v-if="agent.content === '' && agent.status === 'Waiting'" class="text-gray-400 italic">等待上游节点执行完毕...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-[35%] h-full flex flex-col gap-4">
+            
+            <div class="glass-panel rounded-xl h-[45%] p-2 flex flex-col border-[4px] border-white dark:border-[#1F2937]">
+                <div class="flex justify-between items-center px-3 py-1.5 bg-gray-100 dark:bg-black rounded-t-lg">
+                    <div class="flex gap-1.5">
+                        <div class="w-2.5 h-2.5 rounded-full bg-red-400"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-yellow-400"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-green-400"></div>
+                    </div>
+                    <span class="text-[10px] font-mono font-bold uppercase text-gray-500 dark:text-gray-400">Live Preview</span>
+                    <span class="text-red-500 text-[10px] font-bold flex items-center gap-1 animate-pulse">
+                        <i class="fa-solid fa-video text-[10px]"></i> REC
+                    </span>
+                </div>
+                
+                <div class="flex-1 rounded-b-lg overflow-hidden relative flex flex-col items-center justify-between p-4 bg-gray-900"
+                     :class="previewData.bgClass" style="transition: all 1s ease;">
+                    
+                    <div class="w-full flex justify-between items-start z-10 font-mono">
+                        <div class="font-bold text-lg text-white" :class="previewData.neonScore ? 'neon-text-cyan' : ''">
+                            SCORE: <span v-text="score"></span>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-xl text-yellow-400" :class="previewData.neonScore ? 'neon-text-pink' : ''">
+                                <span v-text="combo"></span> COMBO!
+                            </div>
+                            <div class="text-[10px] text-white/80 mt-1 uppercase bg-black/50 px-2 py-0.5 rounded border border-white/20 inline-block">
+                                Diff: {{ previewData.difficulty }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="previewData.isCyberpunk" class="cyber-grid z-0"></div>
+
+                    <div class="text-7xl z-10 bounce transition-all duration-1000 select-none drop-shadow-xl">
+                        {{ previewData.character }}
+                    </div>
+
+                    <div v-if="showFeedback" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20 text-4xl font-black italic pop-in text-white"
+                         :class="previewData.neonScore ? 'neon-text-pink' : ''">
+                        {{ feedbackText }}
+                    </div>
+
+                    <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+                        <div class="falling-note text-3xl opacity-90 drop-shadow-md" :class="previewData.noteColors[0]" style="left: 20%; animation-delay: 0s;"><i class="fa-solid fa-arrow-left"></i></div>
+                        <div class="falling-note text-3xl opacity-90 drop-shadow-md" :class="previewData.noteColors[1]" style="left: 40%; animation-delay: 0.5s;"><i class="fa-solid fa-arrow-up"></i></div>
+                        <div class="falling-note text-3xl opacity-90 drop-shadow-md" :class="previewData.noteColors[2]" style="left: 60%; animation-delay: 1s;"><i class="fa-solid fa-arrow-down"></i></div>
+                        <div class="falling-note text-3xl opacity-90 drop-shadow-md" :class="previewData.noteColors[3]" style="left: 80%; animation-delay: 0.2s;"><i class="fa-solid fa-arrow-right"></i></div>
+                    </div>
+
+                    <div class="w-full flex justify-around items-end z-10 pb-2">
+                        <div v-for="icon in ['fa-arrow-left','fa-arrow-up','fa-arrow-down','fa-arrow-right']" :key="icon" 
+                             class="w-10 h-10 rounded-full border-2 bg-black/30 backdrop-blur-sm flex items-center justify-center text-xl transition-all"
+                             :class="previewData.isCyberpunk ? 'border-lightcyan text-lightcyan dark:border-darkcyan dark:text-darkcyan shadow-[0_0_10px_rgba(69,243,255,0.5)]' : 'border-white/60 text-white'">
+                            <i class="fa-solid" :class="icon"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl h-[25%] p-4 flex flex-col">
+                <h2 class="text-xs text-gray-800 dark:text-gray-200 font-bold mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-code-merge text-blue-500"></i> 代码变更 Diff
+                </h2>
+                <div class="flex-1 overflow-y-auto space-y-2 pr-2">
+                    <div v-for="diff in currentDiffs" :key="diff.key" 
+                         class="bg-gray-50 dark:bg-[#12141C] rounded border border-gray-200 dark:border-gray-800 p-2 flex justify-between items-center text-[11px] shadow-sm dark:shadow-none">
+                        <span class="text-gray-600 dark:text-gray-400 font-bold w-16">{{ diff.key }}</span>
+                        <div class="flex items-center gap-2 flex-1 justify-end font-mono">
+                            <span class="text-red-500 line-through decoration-red-500/50">{{ diff.old }}</span>
+                            <i class="fa-solid fa-arrow-right text-gray-400 dark:text-gray-600"></i>
+                            <span class="text-emerald-600 dark:text-green-400 font-bold">{{ diff.new }}</span>
+                        </div>
+                    </div>
+                    <div v-if="currentDiffs.length === 0" class="h-full flex items-center justify-center text-gray-400 text-xs italic">
+                        版本 v1.0 无历史变更。
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl flex-1 p-4 flex flex-col">
+                <h2 class="text-xs text-gray-800 dark:text-gray-200 font-bold mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-terminal text-gray-500"></i> 执行日志
+                </h2>
+                <div class="flex-1 overflow-y-auto bg-gray-50 dark:bg-black/50 rounded-lg border border-gray-200 dark:border-gray-800 p-3 font-mono text-[10px] space-y-2 shadow-inner" id="logContainer">
+                    <div v-for="(log, idx) in logs" :key="idx" class="flex gap-3 leading-relaxed">
+                        <span class="text-gray-400 shrink-0">[{{ log.time }}]</span>
+                        <span :class="log.color">{{ log.msg }}</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, nextTick, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                // ================= 主题控制 =================
+                const isDark = ref(true); 
+                const toggleTheme = () => {
+                    isDark.value = !isDark.value;
+                    if(isDark.value) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                };
+                onMounted(() => {
+                    isDark.value = document.documentElement.classList.contains('dark');
+                });
+
+                // ================= 状态数据 =================
+                const currentVersion = ref('v1.0');
+                const isRunning = ref(false);
+                const viewingHistory = ref(false);
+                const activeAgent = ref('pm');
+                
+                const score = ref(1240);
+                const combo = ref(12);
+                const showFeedback = ref(false);
+                const feedbackText = ref('Perfect!');
+
+                const initialPrompt = ref("生成一个舞蹈节奏小游戏，玩家根据方向键完成舞步，有计分、连击和结束页，整体风格活泼炫酷。");
+                const iterationPrompt = ref("");
+                const presetTags = ref(["赛博朋克风", "熊猫角色", "降低难度", "增加 Perfect 反馈"]);
+
+                const pipelineSteps = reactive([
+                    { name: '需求分析', status: 'done' },
+                    { name: 'UI设计', status: 'done' },
+                    { name: '代码开发', status: 'done' },
+                    { name: '测试验证', status: 'done' },
+                    { name: '构建运行', status: 'done' }
+                ]);
+
+                // 预览视觉映射 (New_0 / New_1 对齐)
+                const previewStates = {
+                    'v1.0': {
+                        bgClass: 'bg-gradient-to-b from-purple-800 to-indigo-900', 
+                        character: '🕺', difficulty: 'NORMAL',
+                        isCyberpunk: false, neonScore: false,
+                        noteColors: ['text-white', 'text-white', 'text-white', 'text-white']
+                    },
+                    'v1.3': {
+                        bgClass: 'bg-gradient-to-br from-[#0F0C29] via-[#302B63] to-[#24243E]', 
+                        character: '🐼', difficulty: 'EASY',
+                        isCyberpunk: true, neonScore: true,
+                        noteColors: ['text-[#06B6D4]', 'text-[#EC4899]', 'text-[#8B5CF6]', 'text-[#10B981]']
+                    }
+                };
+                const previewData = ref({...previewStates['v1.0']});
+
+                const diffsData = {
+                    'v1.0': [],
+                    'v1.3': [
+                        { key: '角色', old: '默认舞者 (🕺)', new: '熊猫 (🐼)' },
+                        { key: '背景', old: '经典紫渐变舞台', new: '赛博深空 + 动态网格' },
+                        { key: '难度', old: 'Normal', new: 'Easy (音符速度 -20%)' },
+                        { key: 'UI', old: '基础白色调', new: '增加彩色霓虹描边与光效' }
+                    ]
+                };
+                const currentDiffs = ref(diffsData['v1.0']);
+
+                // 角色配置与图标 (New_0 / New_1 色系映射)
+                const agents = reactive([
+                    {
+                        id: 'pm', name: '产品经理', roleDesc: 'AI 产品经理 (PM)',
+                        icon: 'fa-bullseye', colorClass: 'text-blue-500 dark:text-blue-400',
+                        status: 'Completed', deliverable: '【产品需求文档 PRD】',
+                        historyContent: `**版本 1.0 基础需求文档**\n\n**1. 游戏目标**\n玩家需根据屏幕提示按下方向键完成舞步。\n\n**2. 核心玩法**\n- 4 轨道音符下落机制。\n- 漏掉音符连击(Combo)归零。\n\n**3. 计分规则**\n- 基础击中：+10 分。\n- 连击加成：Combo > 10 时 1.5 倍分。`,
+                        content: `**版本 1.0 基础需求文档**\n\n**1. 游戏目标**\n玩家需根据屏幕提示按下方向键完成舞步。\n\n**2. 核心玩法**\n- 4 轨道音符下落机制。\n- 漏掉音符连击(Combo)归零。\n\n**3. 计分规则**\n- 基础击中：+10 分。\n- 连击加成：Combo > 10 时 1.5 倍分。`
+                    },
+                    {
+                        id: 'ui', name: 'UI 设计师', roleDesc: 'AI 视觉设计师 (UI/UX)',
+                        icon: 'fa-palette', colorClass: 'text-lightpink dark:text-darkpink',
+                        status: 'Completed', deliverable: '【视觉设计说明与资产清单 v1】',
+                        historyContent: `**视觉规范 v1.0**\n\n**1. 主色调**\n深紫渐变，突出夜店活泼氛围。\n\n**2. 素材**\n采用默认矢量 3D 舞者。\n\n**3. 动效**\n击中时按键轻微缩放，角色随节奏 Bounce 弹动。`,
+                        content: `**视觉规范 v1.0**\n\n**1. 主色调**\n深紫渐变，突出夜店活泼氛围。\n\n**2. 素材**\n采用默认矢量 3D 舞者。\n\n**3. 动效**\n击中时按键轻微缩放，角色随节奏 Bounce 弹动。`
+                    },
+                    {
+                        id: 'dev', name: '前端开发', roleDesc: 'AI 前端工程师 (Dev)',
+                        icon: 'fa-laptop-code', colorClass: 'text-lightcyan dark:text-darkcyan',
+                        status: 'Completed', deliverable: '【前端核心组件代码】',
+                        historyContent: `**技术开发摘要 v1.0**\n\n**技术栈:** Vanilla JS + Canvas\n\n**进度:**\n[x] \`GameLoop.js\` - 60fps 主循环。\n[x] \`NoteSpawner.js\` - 固定音符下落。\n[x] \`Collision.js\` - 矩形重叠检测。\n[x] \`UIManager.js\` - DOM 分数更新。`,
+                        content: `**技术开发摘要 v1.0**\n\n**技术栈:** Vanilla JS + Canvas\n\n**进度:**\n[x] \`GameLoop.js\` - 60fps 主循环。\n[x] \`NoteSpawner.js\` - 固定音符下落。\n[x] \`Collision.js\` - 矩形重叠检测。\n[x] \`UIManager.js\` - DOM 分数更新。`
+                    },
+                    {
+                        id: 'qa', name: '测试工程师', roleDesc: 'AI 测试工程师 (QA)',
+                        icon: 'fa-flask', colorClass: 'text-emerald-500 dark:text-green-400',
+                        status: 'Completed', deliverable: '【自动化测试报告 v1.0】',
+                        historyContent: `**测试报告 v1.0**\n\n**用例执行:**\n- 单击命中测试（Pass）\n- 多键同时按下冲突测试（Pass）\n- Combo 归零逻辑（Pass）\n\n**边界场景:**\n窗口缩放时重绘正常，性能维持稳定。`,
+                        content: `**测试报告 v1.0**\n\n**用例执行:**\n- 单击命中测试（Pass）\n- 多键同时按下冲突测试（Pass）\n- Combo 归零逻辑（Pass）\n\n**边界场景:**\n窗口缩放时重绘正常，性能维持稳定。`
+                    }
+                ]);
+
+                const newAgentContents = {
+                    pm: `**版本 1.3 需求更新说明**\n\n**1. 核心调整**\n- 难度降低：全局音符下落速度系数调至 0.8。\n- 增加精度：Perfect (中心 +100), Good (边缘 +50), Miss (归零)。\n\n**2. 视觉变更**\n- 主角更换为“熊猫”。\n- 整体氛围采用“赛博朋克风”。\n- 增加 Perfect/Good 的屏幕弹出反馈动效。`,
+                    ui: `**视觉设计更新 v1.3**\n\n**1. 赛博朋克重构**\n- 背景置换为深空色盘 (#0F0C29)，底部加入 3D Neon Grid 网格动画。\n- 角色替换为 🐼 资产。\n\n**2. 霓虹反馈体系**\n- 四条轨道赋予独立的发光色 (Cyan, Pink, Purple, Emerald)。\n- 增加大号斜体 Pop-in 弹出动画作为 Perfect 评价反馈。`,
+                    dev: `**代码重构记录 v1.3**\n\n[x] \`NoteSpawner.js\` - 速度系数降至 0.8。\n[x] \`Collision.js\` - 扩展 hitZone.center 与 margin 双级判定。\n[x] \`CSS/DOM\` - 注入赛博网格 Keyframes 与霓虹滤镜。\n[x] \`UIManager.js\` - 新增 \`renderFeedbackText\` 飘字动画触发。\n\n**状态:** 编译通过，无报错。`,
+                    qa: `**回归与特性测试 v1.3**\n\n**验证结果:**\n- 熊猫资产加载测试 (Pass, 无跨域/体积异常)\n- 多级判定边界测试：准确输出 Perfect / Good (Pass)\n- 霓虹动效性能监控：FPS 稳定 60 (Pass)\n- 降速导致的时间轴同步检测 (Pass)\n\n**结论:** 达到发布标准，准予构建 v1.3。`
+                };
+
+                const logs = ref([{ time: '10:05:30', msg: '系统已就绪。当前基础版本 v1.0 稳定运行中。', color: 'text-gray-500' }]);
+                const pipelineProgress = computed(() => (pipelineSteps.filter(s => s.status === 'done').length / 4) * 100);
+
+                // ================= 功能方法 =================
+                const formatTime = () => new Date().toTimeString().split(' ')[0];
+                const addLog = (msg, color = 'text-gray-500') => {
+                    logs.value.push({ time: formatTime(), msg, color });
+                    nextTick(() => {
+                        const el = document.getElementById('logContainer');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    });
+                };
+                const scrollAgentContent = () => {
+                    nextTick(() => {
+                        const el = document.getElementById('agentContentContainer');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    });
+                };
+
+                const fillTemplate = (tag) => {
+                    iterationPrompt.value += (iterationPrompt.value ? '，' : '') + tag;
+                };
+                const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+                // 打字机流式输出核心逻辑
+                const streamText = async (agentId, fullText, deliverableName) => {
+                    const agent = agents.find(a => a.id === agentId);
+                    activeAgent.value = agentId;
+                    agent.status = 'Running';
+                    agent.content = '';
+                    agent.deliverable = deliverableName;
+                    
+                    const chunkSize = 2; // 每次流式输出2个字符
+                    for (let i = 0; i < fullText.length; i += chunkSize) {
+                        agent.content += fullText.substring(i, i + chunkSize);
+                        scrollAgentContent();
+                        await sleep(30); 
+                    }
+                    agent.status = 'Completed';
+                };
+
+                const triggerFeedback = () => {
+                    showFeedback.value = true;
+                    setTimeout(() => showFeedback.value = false, 800);
+                };
+
+                // 主迭代流程
+                const iterateProject = async () => {
+                    if(isRunning.value) return;
+                    isRunning.value = true;
+                    viewingHistory.value = false;
+                    
+                    addLog('收到新的需求变更...', 'text-blue-500 dark:text-blue-400 font-bold');
+                    addLog(`Prompt: "${iterationPrompt.value}"`, 'text-gray-600 dark:text-gray-400');
+                    
+                    agents.forEach(a => { a.status = 'Waiting'; a.content = ''; });
+                    pipelineSteps.forEach(s => s.status = 'pending');
+                    
+                    // 1. PM
+                    pipelineSteps[0].status = 'running';
+                    addLog('产品经理 Agent 正在分析需求并生成文档...', 'text-gray-500');
+                    await streamText('pm', newAgentContents.pm, '【PRD 更新说明 v1.3】');
+                    pipelineSteps[0].status = 'done';
+                    await sleep(300);
+
+                    // 2. UI
+                    pipelineSteps[1].status = 'running';
+                    addLog('UI设计师 Agent 正在生成视觉资产...', 'text-gray-500');
+                    await streamText('ui', newAgentContents.ui, '【视觉设计更新 v1.3】');
+                    pipelineSteps[1].status = 'done';
+                    await sleep(300);
+
+                    // 3. Dev
+                    pipelineSteps[2].status = 'running';
+                    addLog('前端开发 Agent 正在实施代码变更...', 'text-gray-500');
+                    await streamText('dev', newAgentContents.dev, '【代码重构记录 v1.3】');
+                    pipelineSteps[2].status = 'done';
+                    await sleep(300);
+
+                    // 4. QA
+                    pipelineSteps[3].status = 'running';
+                    addLog('测试 Agent 正在执行 CI/CD 自动化用例...', 'text-gray-500');
+                    await streamText('qa', newAgentContents.qa, '【回归与特性测试 v1.3】');
+                    pipelineSteps[3].status = 'done';
+                    await sleep(300);
+
+                    // 5. Build
+                    pipelineSteps[4].status = 'running';
+                    addLog('正在构建新版本并部署到沙盒预览区...', 'text-yellow-600 dark:text-yellow-400');
+                    await sleep(1000);
+                    
+                    currentVersion.value = 'v1.3';
+                    previewData.value = {...previewStates['v1.3']};
+                    currentDiffs.value = diffsData['v1.3'];
+                    pipelineSteps[4].status = 'done';
+                    isRunning.value = false;
+                    
+                    addLog('迭代成功！Live Demo 已自动更新至 v1.3', 'text-emerald-600 dark:text-green-400 font-bold');
+                    
+                    setInterval(() => {
+                        if(currentVersion.value === 'v1.3') {
+                            score.value += 100;
+                            combo.value += 1;
+                            triggerFeedback();
+                        }
+                    }, 3000);
+                };
+
+                const rollbackVersion = () => {
+                    if(isRunning.value) return;
+                    currentVersion.value = 'v1.0';
+                    previewData.value = {...previewStates['v1.0']};
+                    currentDiffs.value = diffsData['v1.0'];
+                    viewingHistory.value = true;
+                    addLog('系统已回滚至基础版本 v1.0。', 'text-yellow-600 dark:text-yellow-500');
+                    
+                    pipelineSteps.forEach(s => s.status = 'done');
+                    agents.forEach(a => {
+                        a.status = 'Completed';
+                        a.content = a.historyContent;
+                    });
+                    agents[0].deliverable = '【产品需求文档 PRD】';
+                    agents[1].deliverable = '【视觉设计说明与资产清单 v1】';
+                    agents[2].deliverable = '【前端核心组件代码】';
+                    agents[3].deliverable = '【自动化测试报告 v1.0】';
+                };
+
+                const generateProject = () => {
+                    addLog('重置演示系统与流水线状态...', 'text-gray-500');
+                    rollbackVersion();
+                    viewingHistory.value = false;
+                    iterationPrompt.value = '';
+                };
+
+                return {
+                    isDark, toggleTheme, currentVersion, isRunning, viewingHistory, activeAgent,
+                    score, combo, showFeedback, feedbackText, initialPrompt, iterationPrompt, presetTags,
+                    pipelineSteps, pipelineProgress, agents, previewData, currentDiffs, logs,
+                    fillTemplate, iterateProject, rollbackVersion, generateProject
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

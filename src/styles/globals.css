@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+.dark ::-webkit-scrollbar-thumb { background: #374151; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+
+/* 玻璃面板 */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s ease;
+}
+.dark .glass-panel {
+  background: rgba(18, 20, 28, 0.7);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+}
+
+/* 打字机光标 */
+.typing-cursor::after {
+  content: '█';
+  animation: blink 1s step-start infinite;
+  color: #06B6D4;
+  margin-left: 4px;
+}
+.dark .typing-cursor::after {
+  color: #45F3FF;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* 霓虹文字 */
+.neon-text-cyan { text-shadow: 0 0 10px rgba(69, 243, 255, 0.7); color: #45F3FF; }
+.neon-text-pink { text-shadow: 0 0 10px rgba(249, 38, 114, 0.7); color: #F92672; }
+
+/* 赛博网格 */
+.cyber-grid {
+  background-image:
+    linear-gradient(rgba(69, 243, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(69, 243, 255, 0.15) 1px, transparent 1px);
+  background-size: 20px 20px;
+  transform: perspective(500px) rotateX(60deg);
+  transform-origin: bottom;
+  position: absolute;
+  bottom: 0; left: -50%; right: -50%; height: 200%;
+  animation: moveGrid 2s linear infinite;
+}
+@keyframes moveGrid {
+  0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+  100% { transform: perspective(500px) rotateX(60deg) translateY(20px); }
+}
+
+/* 音符下落 */
+.falling-note { position: absolute; animation: fall 1.5s linear infinite; }
+@keyframes fall {
+  0% { top: -10%; opacity: 0; }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { top: 85%; opacity: 0; transform: scale(1.5); }
+}
+
+/* 角色弹跳 */
+.bounce { animation: bounce 0.5s infinite alternate; }
+@keyframes bounce {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-10px) scale(1.05); }
+}
+
+/* 反馈弹出 */
+.pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+@keyframes popIn {
+  0% { transform: scale(0.5) translate(-50%, -50%); opacity: 0; }
+  100% { transform: scale(1) translate(-50%, -50%); opacity: 1; }
+}
