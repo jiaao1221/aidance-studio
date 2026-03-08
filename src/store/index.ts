@@ -3,7 +3,7 @@ import type { AppStore, LogEntry } from './types';
 import type { AgentRole, StepStatus, LogLevel } from '@/providers/types';
 import type { PreviewState, DiffItem } from './types';
 import { defaultPipelineSteps } from '@/config/pipeline';
-import { previewStates } from '@/config/theme';
+import { previewStates } from '@/config/mock-data';
 
 const formatTime = (): string => new Date().toTimeString().split(' ')[0] ?? '';
 
@@ -115,6 +115,8 @@ export const useStore = create<AppStore>((set, get) => ({
   // ── Preview ──
   previewState: { ...previewStates['v1.0']! },
   setPreviewState: (state: PreviewState) => set({ previewState: state }),
+  previewUrl: null,
+  setPreviewUrl: (url: string | null) => set({ previewUrl: url }),
 
   // ── Diffs ──
   currentDiffs: [] as DiffItem[],
@@ -146,4 +148,7 @@ export const useStore = create<AppStore>((set, get) => ({
 
   // ── Generation state ──
   hasGenerated: false,
+
+  // ── Version counter ──
+  versionCounter: 0,
 }));

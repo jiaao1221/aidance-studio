@@ -6,6 +6,7 @@ const arrowIcons = [ArrowLeft, ArrowUp, ArrowDown, ArrowRight];
 
 export function GamePreview() {
   const previewState = useStore((s) => s.previewState);
+  const previewUrl = useStore((s) => s.previewUrl);
   const hasGenerated = useStore((s) => s.hasGenerated);
   const isRunning = useStore((s) => s.isRunning);
   const [score, setScore] = useState(0);
@@ -14,7 +15,7 @@ export function GamePreview() {
   const [feedbackText, setFeedbackText] = useState('Perfect!');
 
   useEffect(() => {
-    if (!hasGenerated) return;
+    if (!hasGenerated || previewUrl) return;
     const interval = setInterval(() => {
       setScore((s) => s + 100);
       setCombo((c) => c + 1);
@@ -23,7 +24,7 @@ export function GamePreview() {
       setTimeout(() => setShowFeedback(false), 800);
     }, 3000);
     return () => clearInterval(interval);
-  }, [hasGenerated]);
+  }, [hasGenerated, previewUrl]);
 
   return (
     <div className="p-2 flex flex-col h-full">
@@ -59,6 +60,14 @@ export function GamePreview() {
             </p>
           )}
         </div>
+      ) : previewUrl ? (
+        /* Claude 模式：iframe 渲染真实游戏 */
+        <iframe
+          src={previewUrl}
+          className="flex-1 rounded-b-lg border-0 bg-white"
+          sandbox="allow-scripts allow-same-origin"
+          title="游戏预览"
+        />
       ) : (
         <div
           className={`flex-1 rounded-b-lg overflow-hidden relative flex flex-col items-center justify-between p-4 bg-gray-900 ${previewState.bgClass}`}

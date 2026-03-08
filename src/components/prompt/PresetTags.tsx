@@ -1,5 +1,5 @@
 import { useStore } from '@/store';
-import { presetTags } from '@/config/pipeline';
+import { presetTags } from '@/config/presets';
 
 export function PresetTags() {
   const iterationPrompt = useStore((s) => s.iterationPrompt);

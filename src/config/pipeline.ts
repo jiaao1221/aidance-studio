@@ -7,5 +7,3 @@ export const defaultPipelineSteps: PipelineStep[] = [
   { name: '测试验证', status: 'pending' },
   { name: '构建运行', status: 'pending' },
 ];
-
-export const presetTags = ['赛博朋克风', '熊猫角色', '双人模式', '降低难度'];

@@ -1,7 +1,7 @@
 import { GlassPanel } from '@/components/shared/GlassPanel';
-import { GamePreview } from '@/components/preview/GamePreview';
-import { VersionDiff } from '@/components/diff/VersionDiff';
-import { SystemLog } from '@/components/logs/SystemLog';
+import { GamePreview } from '@/components/GamePreview';
+import { VersionDiff } from '@/components/VersionDiff';
+import { SystemLog } from '@/components/SystemLog';
 
 export function RightPanel() {
   return (

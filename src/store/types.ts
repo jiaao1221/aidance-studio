@@ -82,6 +82,8 @@ export interface AppStore {
   // Preview
   previewState: PreviewState;
   setPreviewState: (state: PreviewState) => void;
+  previewUrl: string | null;
+  setPreviewUrl: (url: string | null) => void;
 
   // Diffs
   currentDiffs: DiffItem[];
@@ -107,4 +109,7 @@ export interface AppStore {
 
   // Generation state
   hasGenerated: boolean;
+
+  // Version counter for auto-increment
+  versionCounter: number;
 }

@@ -1,5 +1,5 @@
 import { GlassPanel } from '@/components/shared/GlassPanel';
-import { PipelineStatus } from '@/components/pipeline/PipelineStatus';
+import { PipelineStatus } from '@/components/PipelineStatus';
 import { AgentTabs } from '@/components/agents/AgentTabs';
 import { AgentOutput } from '@/components/agents/AgentOutput';
 

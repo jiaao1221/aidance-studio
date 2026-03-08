@@ -1,11 +1,13 @@
 import { registry } from '@/providers';
 import { agentConfigs, agentRoles } from '@/config/agents';
-import { previewStates, diffsData } from '@/config/theme';
+import { previewStates, diffsData } from '@/config/mock-data';
 import { useStore } from '@/store';
 import type { AgentRole } from '@/providers/types';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const now = (): string => new Date().toTimeString().split(' ')[0] ?? '';
+
+const isClaude = () => agentConfigs[0]?.provider === 'claude';
 
 /**
  * 执行一次完整的迭代构建流程
@@ -15,7 +17,17 @@ export async function runIteration(prompt: string): Promise<void> {
   const store = useStore.getState();
   const { addLog, setPipelineStatus, updateAgent, appendAgentContent, setActiveAgent } = store;
   const isFirstGen = !store.hasGenerated;
-  const targetVersion = isFirstGen ? 'v1.0' : 'v1.3';
+
+  // 版本号：mock 模式用硬编码，claude 模式自动递增
+  let targetVersion: string;
+  if (isClaude()) {
+    const nextCounter = store.versionCounter + 1;
+    useStore.setState({ versionCounter: nextCounter });
+    targetVersion = `v1.${nextCounter - 1}`;
+    if (isFirstGen) targetVersion = 'v1.0';
+  } else {
+    targetVersion = isFirstGen ? 'v1.0' : 'v1.3';
+  }
 
   useStore.setState({ isRunning: true, viewingHistory: false });
 
@@ -29,6 +41,7 @@ export async function runIteration(prompt: string): Promise<void> {
   useStore.getState().resetPipeline('pending');
 
   const previousOutputs: Partial<Record<AgentRole, string>> = {};
+  let devMetadata: Record<string, unknown> | undefined;
 
   // 按顺序执行每个 Agent
   for (const config of agentConfigs) {
@@ -68,6 +81,9 @@ export async function runIteration(prompt: string): Promise<void> {
         elapsed: agentElapsed,
       });
       previousOutputs[role] = response.content;
+      if (role === 'dev' && response.metadata) {
+        devMetadata = response.metadata;
+      }
       setPipelineStatus(pipelineStage, 'done');
       addLog(`${label} Agent 完成交付。`, 'success');
     } catch (err) {
@@ -88,14 +104,25 @@ export async function runIteration(prompt: string): Promise<void> {
   addLog('正在构建新版本并部署到沙盒预览区...', 'warning');
   await sleep(1000);
 
-  // 更新版本、预览、diff
-  const preview = previewStates[targetVersion];
-  const diffs = diffsData[targetVersion];
-  if (preview) {
-    useStore.setState({ previewState: { ...preview } });
-  }
-  if (diffs) {
-    useStore.setState({ currentDiffs: diffs });
+  if (isClaude()) {
+    // Claude 模式：使用后端返回的 previewUrl
+    const previewUrl = devMetadata?.previewUrl as string | undefined;
+    if (previewUrl) {
+      const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:3001/ws';
+      const serverBase = wsUrl.replace(/^ws/, 'http').replace(/\/ws$/, '');
+      useStore.setState({ previewUrl: serverBase + previewUrl });
+      addLog(`游戏预览已就绪: ${previewUrl}`, 'success');
+    }
+  } else {
+    // Mock 模式：使用硬编码的预览状态
+    const preview = previewStates[targetVersion];
+    const diffs = diffsData[targetVersion];
+    if (preview) {
+      useStore.setState({ previewState: { ...preview } });
+    }
+    if (diffs) {
+      useStore.setState({ currentDiffs: diffs });
+    }
   }
 
   setPipelineStatus(4, 'done');
@@ -108,7 +135,6 @@ export async function runIteration(prompt: string): Promise<void> {
  */
 export function resetDemo(): void {
   const store = useStore.getState();
-  // 重置 agents 为空
   const roles: AgentRole[] = ['pm', 'ui', 'dev', 'qa'];
   const emptyAgents = {} as Record<AgentRole, { role: AgentRole; status: 'idle'; content: string; deliverable: string; historyContent: string; historyDeliverable: string; updatedAt: string }>;
   for (const role of roles) {
@@ -118,6 +144,8 @@ export function resetDemo(): void {
     hasGenerated: false,
     currentVersion: '',
     viewingHistory: false,
+    versionCounter: 0,
+    previewUrl: null,
     iterationPrompt: '把角色改成熊猫，背景改成赛博朋克风，降低难度，增加 Perfect / Good 评分反馈。',
     previewState: { ...previewStates['v1.0']! },
     currentDiffs: [],

@@ -10,8 +10,8 @@ React 18 + TypeScript + Vite 6 + Tailwind CSS 3 + Zustand 5 + react-markdown + L
 ## 当前进度
 - Step 1 (完成)：项目脚手架 + 可插拔 Agent Provider 架构（MockProvider）
 - Step 2 (完成)：全部 15 个 UI 组件 + Mock 数据 + 完整交互流程 + 多轮视觉微调
-- Step 3 (待做)：接入真实 LLM Agent（Claude/OpenAI），需确认选型和调用方式
-- Step 4 (待做)：动态版本系统（目前硬编码 v1.0 → v1.3）
+- Step 3 (完成)：Node.js 后端 + Claude API 接入 + WebSocket 流式传输 + 沙盒预览 + 目录结构优化
+- Step 4 (待做)：动态版本系统（Claude 模式已支持自动递增，Mock 仍硬编码）
 - Step 5 (待做)：部署与响应式适配
 
 详细进度和已完成微调项见 `docs/progress.md`。
@@ -26,8 +26,13 @@ React 18 + TypeScript + Vite 6 + Tailwind CSS 3 + Zustand 5 + react-markdown + L
 ## 核心架构
 - Agent Provider 可插拔：`src/providers/types.ts` 定义接口，`src/providers/registry.ts` 管理注册
 - MockProvider：`src/providers/mock/`，30ms 分块流式模拟
+- ClaudeProvider：`src/providers/claude/`，通过 WebSocket 连接后端
+- 后端：`server/src/`，Express + WebSocket + @anthropic-ai/sdk，端口 3001
+- Provider 切换：环境变量 `VITE_PROVIDER=mock|claude`（默认 mock）
 - Orchestrator：`src/orchestrator/index.ts`，顺序执行 PM→UI→Dev→QA→Build
 - Store：`src/store/index.ts`，Zustand 管理，`hasGenerated` 区分首次生成和迭代
+- 前端 config：`agents.ts`（角色配置）、`pipeline.ts`（阶段定义）、`presets.ts`（预置标签）、`mock-data.ts`（Mock 预览/Diff 数据）
+- 后端 prompts 类型在 `server/src/prompts/types.ts`，sandbox 功能在 `server/src/sandbox/manager.ts`
 - Agent 输出用 react-markdown 渲染，Tab 栏有实时计时器
 
 ## 开发约定

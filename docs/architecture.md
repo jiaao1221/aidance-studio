@@ -12,6 +12,9 @@
 | 状态管理 | Zustand | 5.0 |
 | 图标 | Lucide React | 0.468 |
 | Markdown 渲染 | react-markdown | 10.1 |
+| 后端运行时 | Node.js + Express | 4.21 |
+| WebSocket | ws | 8.18 |
+| AI SDK | @anthropic-ai/sdk | 0.39 |
 
 ## 二、项目结构
 
@@ -24,15 +27,18 @@ src/
 │   └── globals.css                  # 全局样式 + CSS 动画
 ├── config/
 │   ├── agents.ts                    # Agent 角色配置（PM/UI/Dev/QA）
-│   ├── pipeline.ts                  # Pipeline 阶段定义 + 预置标签
-│   └── theme.ts                     # 预览状态 + Diff 数据（按版本）
+│   ├── pipeline.ts                  # Pipeline 阶段定义
+│   ├── presets.ts                   # 预置模板标签
+│   └── mock-data.ts                 # Mock 模式预览状态 + Diff 数据（按版本）
 ├── providers/
 │   ├── types.ts                     # AgentProvider 接口定义
 │   ├── registry.ts                  # AgentRegistry 注册中心
-│   ├── index.ts                     # 注册 MockProvider
-│   └── mock/
-│       ├── index.ts                 # MockProvider 实现（30ms 分块流式）
-│       └── templates.ts             # v1.0 / v1.3 Mock 数据模板
+│   ├── index.ts                     # 注册 MockProvider + ClaudeProvider
+│   ├── mock/
+│   │   ├── index.ts                 # MockProvider 实现（30ms 分块流式）
+│   │   └── templates.ts             # v1.0 / v1.3 Mock 数据模板
+│   └── claude/
+│       └── index.ts                 # ClaudeProvider（WebSocket 连接后端）
 ├── store/
 │   ├── types.ts                     # 完整 Store 类型定义
 │   └── index.ts                     # Zustand Store 实现
@@ -47,17 +53,13 @@ src/
     │   ├── PromptInput.tsx          # 初始 Prompt + 迭代 Prompt 输入
     │   ├── PresetTags.tsx           # 预置模板标签
     │   └── ControlButtons.tsx       # 生成/迭代/回退/重置按钮
-    ├── pipeline/
-    │   └── PipelineStatus.tsx       # 5 阶段进度条
     ├── agents/
     │   ├── AgentTabs.tsx            # Agent Tab 切换栏（含实时计时）
     │   └── AgentOutput.tsx          # Agent 输出内容（Markdown 渲染）
-    ├── preview/
-    │   └── GamePreview.tsx          # 游戏预览（占位 / 运行态）
-    ├── diff/
-    │   └── VersionDiff.tsx          # 版本变更 Diff 展示
-    ├── logs/
-    │   └── SystemLog.tsx            # 系统日志（自动滚动 + 清除）
+    ├── GamePreview.tsx              # 游戏预览（占位 / 运行态）
+    ├── PipelineStatus.tsx           # 5 阶段进度条
+    ├── VersionDiff.tsx              # 版本变更 Diff 展示
+    ├── SystemLog.tsx                # 系统日志（自动滚动 + 清除）
     └── shared/
         ├── GlassPanel.tsx           # 毛玻璃卡片容器
         └── ThemeToggle.tsx          # 主题切换按钮
@@ -80,8 +82,8 @@ interface AgentProvider {
 ```
 
 - `AgentRegistry` 管理所有 Provider 的注册和获取
-- 当前实现：`MockProvider`（30ms 分块模拟流式输出）
-- 未来扩展：`ClaudeProvider`、`OpenAIProvider`
+- 当前实现：`MockProvider`（30ms 分块模拟流式输出）、`ClaudeProvider`（WebSocket 连接后端）
+- 通过环境变量 `VITE_PROVIDER=mock|claude` 切换（默认 mock）
 - 每个 Agent 角色可独立配置使用哪个 Provider（在 `config/agents.ts` 中）
 
 ### 3.2 Pipeline 编排
@@ -92,7 +94,31 @@ interface AgentProvider {
 3. 每个 Agent 执行时：更新 Pipeline 状态、切换 Tab、流式写入内容
 4. 全部完成后执行构建阶段，更新版本/预览/Diff
 
-区分首次生成（v1.0）和迭代（v1.3），通过 `hasGenerated` 标志判断。
+区分首次生成（v1.0）和迭代，通过 `hasGenerated` 标志判断。
+Claude 模式下版本号自动递增（v1.0 → v1.1 → v1.2 ...），Mock 模式保持硬编码。
+
+### 3.3 后端架构（server/）
+
+```
+server/
+├── src/
+│   ├── index.ts              # Express + WebSocket 启动
+│   ├── config.ts             # 环境变量加载
+│   ├── types.ts              # WS 协议消息类型
+│   ├── claude-client.ts      # Anthropic SDK 流式封装
+│   ├── ws-handler.ts         # WebSocket 消息路由
+│   ├── prompts/
+│   │   ├── types.ts          # Prompt 类型定义
+│   │   ├── pm.ts             # PM system prompt
+│   │   ├── ui.ts             # UI system prompt
+│   │   ├── dev.ts            # Dev system prompt
+│   │   └── qa.ts             # QA system prompt
+│   └── sandbox/
+│       └── manager.ts        # HTML 提取 + 文件写入 + 预览 URL
+```
+
+前端通过 WebSocket 连接后端，后端调用 Anthropic SDK 流式生成内容。
+Dev Agent 生成的 HTML 代码自动提取并写入沙盒目录，通过 Express 静态服务提供预览。
 
 ### 3.3 状态管理
 
@@ -122,16 +148,32 @@ Zustand Store 包含：
 ```bash
 # 安装依赖
 npm install
+cd server && npm install
 
-# 开发模式
+# 开发模式（Mock，默认）
 npm run dev
 
+# 开发模式（Claude，需先配置 server/.env）
+npm run dev:server          # 终端 1：启动后端
+VITE_PROVIDER=claude npm run dev  # 终端 2：启动前端
+
 # 类型检查
-npx tsc --noEmit
+npx tsc --noEmit            # 前端
+cd server && npx tsc --noEmit  # 后端
 
 # 生产构建
 npm run build
-
-# 预览构建产物
-npm run preview
+npm run build:server
 ```
+
+### 环境变量
+
+前端（`.env` 或命令行）：
+- `VITE_PROVIDER=mock|claude` — Provider 选择（默认 mock）
+- `VITE_WS_URL=ws://localhost:3001/ws` — 后端 WebSocket 地址
+
+后端（`server/.env`）：
+- `ANTHROPIC_API_KEY` — Anthropic API Key（必填）
+- `ANTHROPIC_BASE_URL` — API 镜像地址（可选）
+- `CLAUDE_MODEL` — 模型名称（默认 claude-opus-4-6）
+- `PORT` — 服务端口（默认 3001）

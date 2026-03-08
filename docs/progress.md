@@ -1,6 +1,6 @@
 # AI Dance Studio — 工作进度与计划
 
-## 当前状态：Step 2 已完成，准备进入 Step 3
+## 当前状态：Step 3 已完成，准备进入 Step 4/5
 
 ## 已完成工作
 
@@ -36,16 +36,34 @@
 - [x] Agent 输出头部增加 updatedAt 时间显示
 - [x] ControlButtons 增加「生成项目」按钮
 
+### Step 3：接入真实 Claude LLM
+- [x] Node.js 后端（Express + WebSocket + Anthropic SDK）
+- [x] 4 个角色的 system prompt 设计（PM/UI/Dev/QA）
+- [x] 流式响应通过 WebSocket 传输
+- [x] Dev Agent HTML 代码提取 + 沙盒文件写入
+- [x] Express 静态服务提供游戏预览
+- [x] 前端 ClaudeProvider 实现（WebSocket 客户端）
+- [x] 环境变量驱动 Provider 切换（VITE_PROVIDER=mock|claude）
+- [x] GamePreview iframe 渲染真实游戏（Claude 模式）
+- [x] 版本号自动递增（Claude 模式：v1.0 → v1.1 → v1.2 ...）
+- [x] WebSocket 断线自动拒绝 pending 请求
+- [x] 中文错误提示
+- [x] 根目录 package.json 添加 dev:server / build:server 脚本
+
+### 目录结构优化（Step 3 后）
+- [x] server: 合并 `sandbox/builder.ts` 到 `sandbox/manager.ts`（getPreviewUrl）
+- [x] server: 重命名 `prompts/index.ts` → `prompts/types.ts`
+- [x] 前端: `config/theme.ts` → `config/mock-data.ts`（名称更准确）
+- [x] 前端: 从 `config/pipeline.ts` 拆出 `presetTags` 到 `config/presets.ts`
+- [x] 前端: 组件扁平化 — GamePreview/PipelineStatus/VersionDiff/SystemLog 提升到 `components/`
+- [x] 删除空目录 preview/, pipeline/, diff/, logs/
+- [x] 更新所有受影响的 import 路径
+- [x] 同步更新 architecture.md 项目结构树
+
 ## 未完成工作
 
-### Step 3：接入真实 LLM Agent（核心价值）
-- [ ] 实现 `ClaudeProvider`（调用 Claude API，流式响应）
-- [ ] 或实现 `OpenAIProvider`（调用 OpenAI API）
-- [ ] 为每个角色设计 system prompt 模板（PM/UI/Dev/QA）
-- [ ] API Key 管理方案（环境变量 / 前端设置面板 / 轻量后端代理）
-- [ ] 流式响应对接（SSE / streaming）
-- [ ] 错误处理与重试机制
-- [ ] 待确认：用哪个 LLM？纯前端直连还是后端代理？
+### Step 3：接入真实 LLM Agent（核心价值）— 已完成
+- [x] 见上方 Step 3 完成记录
 
 ### Step 4：动态版本系统
 - [ ] 支持多次迭代产生动态版本链（不再硬编码 v1.0 → v1.3）
@@ -68,6 +86,10 @@
 | Markdown 渲染 | react-markdown | 轻量、支持流式内容实时渲染 |
 | Agent 进度展示 | 实时计时器 | LLM 调用无确定性进度，计时比进度条更真实 |
 | 首次加载 | 空状态 | 演示时需要展示从零生成的完整流程 |
+| LLM 选型 | Claude (Anthropic SDK) | 支持流式输出，通过镜像站点访问 |
+| 前后端通信 | WebSocket | 支持双向流式传输，比 SSE 更灵活 |
+| 游戏代码格式 | 单文件 HTML | 无外部依赖，iframe 直接加载 |
+| Provider 切换 | 环境变量 VITE_PROVIDER | 零代码切换 mock/claude，默认 mock 不影响开发 |
 
 ## 参考文件
 

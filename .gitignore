@@ -21,3 +21,9 @@ yarn-error.log*
 
 # Vite
 *.cache
+
+# Server
+server/node_modules/
+server/dist/
+server/sandbox-output/
+server/.env

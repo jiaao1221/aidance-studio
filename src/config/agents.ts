@@ -1,5 +1,8 @@
 import type { AgentRole } from '@/providers/types';
 
+// 环境变量驱动 provider 选择：VITE_PROVIDER=mock|claude，默认 mock
+const activeProvider = import.meta.env.VITE_PROVIDER || 'mock';
+
 export interface AgentConfig {
   role: AgentRole;
   label: string;
@@ -17,7 +20,7 @@ export const agentConfigs: AgentConfig[] = [
     roleDesc: 'AI 产品经理 (PM)',
     icon: 'Target',
     color: 'blue',
-    provider: 'mock',
+    provider: activeProvider,
     pipelineStage: 0,
   },
   {
@@ -26,7 +29,7 @@ export const agentConfigs: AgentConfig[] = [
     roleDesc: 'AI 视觉设计师 (UI/UX)',
     icon: 'Palette',
     color: 'pink',
-    provider: 'mock',
+    provider: activeProvider,
     pipelineStage: 1,
   },
   {
@@ -35,7 +38,7 @@ export const agentConfigs: AgentConfig[] = [
     roleDesc: 'AI 全栈工程师 (Dev)',
     icon: 'Code',
     color: 'cyan',
-    provider: 'mock',
+    provider: activeProvider,
     pipelineStage: 2,
   },
   {
@@ -44,7 +47,7 @@ export const agentConfigs: AgentConfig[] = [
     roleDesc: 'AI 测试工程师 (QA)',
     icon: 'FlaskConical',
     color: 'green',
-    provider: 'mock',
+    provider: activeProvider,
     pipelineStage: 3,
   },
 ];
