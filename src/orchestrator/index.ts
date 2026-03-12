@@ -1,8 +1,9 @@
 import { registry } from '@/providers';
 import { agentConfigs, agentRoles } from '@/config/agents';
-import { previewStates, diffsData } from '@/config/mock-data';
+import { getPreviewState, getDiffs, previewStates } from '@/config/mock-data';
 import { useStore } from '@/store';
 import type { AgentRole } from '@/providers/types';
+import type { VersionSnapshot } from '@/store/types';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const now = (): string => new Date().toTimeString().split(' ')[0] ?? '';
@@ -18,15 +19,15 @@ export async function runIteration(prompt: string): Promise<void> {
   const { addLog, setPipelineStatus, updateAgent, appendAgentContent, setActiveAgent } = store;
   const isFirstGen = !store.hasGenerated;
 
-  // 版本号：mock 模式用硬编码，claude 模式自动递增
+  // 版本号：统一自动递增
   let targetVersion: string;
-  if (isClaude()) {
+  if (isFirstGen) {
+    targetVersion = 'v1.0';
+    useStore.setState({ versionCounter: 1 });
+  } else {
     const nextCounter = store.versionCounter + 1;
     useStore.setState({ versionCounter: nextCounter });
     targetVersion = `v1.${nextCounter - 1}`;
-    if (isFirstGen) targetVersion = 'v1.0';
-  } else {
-    targetVersion = isFirstGen ? 'v1.0' : 'v1.3';
   }
 
   useStore.setState({ isRunning: true, viewingHistory: false });
@@ -114,19 +115,33 @@ export async function runIteration(prompt: string): Promise<void> {
       addLog(`游戏预览已就绪: ${previewUrl}`, 'success');
     }
   } else {
-    // Mock 模式：使用硬编码的预览状态
-    const preview = previewStates[targetVersion];
-    const diffs = diffsData[targetVersion];
-    if (preview) {
-      useStore.setState({ previewState: { ...preview } });
-    }
-    if (diffs) {
-      useStore.setState({ currentDiffs: diffs });
-    }
+    // Mock 模式：使用动态生成的预览状态和 Diff
+    const preview = getPreviewState(targetVersion);
+    const diffs = getDiffs(targetVersion);
+    useStore.setState({ previewState: { ...preview }, currentDiffs: diffs });
   }
 
+  // 保存版本快照
+  const currentAgents = useStore.getState().agents;
+  const agentOutputs = {} as VersionSnapshot['agentOutputs'];
+  for (const role of agentRoles) {
+    agentOutputs[role] = {
+      content: currentAgents[role].content,
+      deliverable: currentAgents[role].deliverable,
+    };
+  }
+  const snapshot: VersionSnapshot = {
+    version: targetVersion,
+    prompt,
+    agentOutputs,
+    previewState: { ...useStore.getState().previewState },
+    diffs: [...useStore.getState().currentDiffs],
+    createdAt: Date.now(),
+  };
+  useStore.getState().pushVersion(snapshot);
+
   setPipelineStatus(4, 'done');
-  useStore.setState({ isRunning: false, hasGenerated: true, currentVersion: targetVersion });
+  useStore.setState({ isRunning: false, hasGenerated: true });
   addLog(`${isFirstGen ? '项目生成' : '迭代'}成功！已更新至 ${targetVersion}`, 'success');
 }
 
@@ -145,6 +160,8 @@ export function resetDemo(): void {
     currentVersion: '',
     viewingHistory: false,
     versionCounter: 0,
+    versions: [],
+    currentVersionIndex: -1,
     previewUrl: null,
     iterationPrompt: '把角色改成熊猫，背景改成赛博朋克风，降低难度，增加 Perfect / Good 评分反馈。',
     previewState: { ...previewStates['v1.0']! },

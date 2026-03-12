@@ -1,6 +1,6 @@
 # AI Dance Studio — 工作进度与计划
 
-## 当前状态：Step 3 已完成，准备进入 Step 4/5
+## 当前状态：Step 4 已完成，准备进入 Step 5
 
 ## 已完成工作
 
@@ -66,10 +66,26 @@
 - [x] 见上方 Step 3 完成记录
 
 ### Step 4：动态版本系统
-- [ ] 支持多次迭代产生动态版本链（不再硬编码 v1.0 → v1.3）
-- [ ] 多级回退支持
-- [ ] Diff 数据由 LLM 输出动态生成
-- [ ] 版本快照存储与恢复
+- [x] 统一版本号自动递增（Mock 和 Claude 模式均为 v1.0 → v1.1 → v1.2 ...）
+- [x] 版本快照存储（每次迭代完成后保存 VersionSnapshot 到版本链）
+- [x] 多级回退支持（rollbackToVersion 可回退到任意历史版本）
+- [x] 从历史版本迭代时自动截断后续版本链
+- [x] Mock 数据从硬编码改为动态生成函数（getPreviewState / getDiffs）
+- [x] Mock 模板支持动态版本号替换（不再只有 v1.0 / v1.3）
+- [x] 左栏新增版本历史按钮列表，支持点击切换到任意版本
+- [x] VersionDiff 空状态文案适配动态版本号
+- [x] ControlButtons 回退按钮基于 currentVersionIndex 判断 disabled
+- [x] resetDemo 清空版本链和版本计数器
+
+### Step 4 改动文件清单
+- `src/store/types.ts` — rollback → rollbackToVersion，versionCounter 移入 Versions 区
+- `src/store/index.ts` — 重写版本管理逻辑，pushVersion 支持截断，rollbackToVersion 恢复完整快照
+- `src/config/mock-data.ts` — 硬编码 → getPreviewState() / getDiffs() 动态函数
+- `src/providers/mock/templates.ts` — getMockTemplate 支持动态版本号替换
+- `src/orchestrator/index.ts` — 统一版本号递增 + Build 后调用 pushVersion 保存快照
+- `src/components/prompt/ControlButtons.tsx` — 适配 rollbackToVersion + currentVersionIndex
+- `src/components/VersionDiff.tsx` — 空状态文案显示当前版本号
+- `src/components/layout/LeftPanel.tsx` — 新增版本历史按钮列表 UI
 
 ### Step 5：部署与打磨
 - [ ] 1440px ~ 1920px 响应式适配
@@ -90,6 +106,10 @@
 | 前后端通信 | WebSocket | 支持双向流式传输，比 SSE 更灵活 |
 | 游戏代码格式 | 单文件 HTML | 无外部依赖，iframe 直接加载 |
 | Provider 切换 | 环境变量 VITE_PROVIDER | 零代码切换 mock/claude，默认 mock 不影响开发 |
+| 版本号策略 | 统一自动递增 | Mock 和 Claude 使用相同逻辑，消除硬编码差异 |
+| 版本快照 | VersionSnapshot[] 数组 | 完整保存 Agent 输出 + 预览 + Diff，支持任意版本恢复 |
+| 版本链截断 | 从历史版本迭代时截断 | 类似 git 分支行为，避免版本树分叉复杂度 |
+| Mock Diff 生成 | 动态函数而非硬编码 | getPreviewState/getDiffs 支持任意版本号 |
 
 ## 参考文件
 

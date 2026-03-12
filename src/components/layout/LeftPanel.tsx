@@ -4,10 +4,14 @@ import { PromptInput } from '@/components/prompt/PromptInput';
 import { PresetTags } from '@/components/prompt/PresetTags';
 import { ControlButtons } from '@/components/prompt/ControlButtons';
 import { useStore } from '@/store';
+import { History } from 'lucide-react';
 
 export function LeftPanel() {
   const currentVersion = useStore((s) => s.currentVersion);
   const isRunning = useStore((s) => s.isRunning);
+  const versions = useStore((s) => s.versions);
+  const currentVersionIndex = useStore((s) => s.currentVersionIndex);
+  const rollbackToVersion = useStore((s) => s.rollbackToVersion);
 
   return (
     <div className="w-1/4 h-full flex flex-col gap-4">
@@ -51,6 +55,31 @@ export function LeftPanel() {
             {isRunning ? 'RUNNING' : 'IDLE'}
           </span>
         </div>
+
+        {/* 版本历史列表 */}
+        {versions.length > 1 && (
+          <div className="mt-2">
+            <div className="text-[10px] text-gray-500 font-mono flex items-center gap-1 mb-1">
+              <History className="w-3 h-3" /> 版本历史
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {versions.map((v, i) => (
+                <button
+                  key={v.version}
+                  onClick={() => !isRunning && rollbackToVersion(i)}
+                  disabled={isRunning}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-all ${
+                    i === currentVersionIndex
+                      ? 'bg-lightcyan/20 dark:bg-darkcyan/20 text-lightcyan dark:text-darkcyan border border-lightcyan/40 dark:border-darkcyan/40'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  } disabled:opacity-50`}
+                >
+                  {v.version}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </GlassPanel>
 
       {/* Prompt 输入与控制 */}

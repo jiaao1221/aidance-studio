@@ -76,8 +76,9 @@ export interface AppStore {
   versions: VersionSnapshot[];
   currentVersionIndex: number;
   currentVersion: string;
+  versionCounter: number;
   pushVersion: (snapshot: VersionSnapshot) => void;
-  rollback: () => void;
+  rollbackToVersion: (index: number) => void;
 
   // Preview
   previewState: PreviewState;
@@ -109,7 +110,4 @@ export interface AppStore {
 
   // Generation state
   hasGenerated: boolean;
-
-  // Version counter for auto-increment
-  versionCounter: number;
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AppStore, LogEntry } from './types';
+import type { AppStore, LogEntry, VersionSnapshot } from './types';
 import type { AgentRole, StepStatus, LogLevel } from '@/providers/types';
 import type { PreviewState, DiffItem } from './types';
 import { defaultPipelineSteps } from '@/config/pipeline';
@@ -81,35 +81,48 @@ export const useStore = create<AppStore>((set, get) => ({
   versions: [],
   currentVersionIndex: -1,
   currentVersion: '',
-  pushVersion: (snapshot) => {
-    set((state) => ({
-      versions: [...state.versions, snapshot],
-      currentVersionIndex: state.versions.length,
-      currentVersion: snapshot.version,
-    }));
-  },
-  rollback: () => {
-    set({
-      currentVersion: 'v1.0',
-      previewState: { ...previewStates['v1.0']! },
-      currentDiffs: [],
-      viewingHistory: true,
+  versionCounter: 0,
+  pushVersion: (snapshot: VersionSnapshot) => {
+    set((state) => {
+      // 如果从历史版本迭代，截断后续版本
+      const base = state.currentVersionIndex >= 0
+        ? state.versions.slice(0, state.currentVersionIndex + 1)
+        : state.versions;
+      return {
+        versions: [...base, snapshot],
+        currentVersionIndex: base.length,
+        currentVersion: snapshot.version,
+      };
     });
-    // 恢复 agent 到历史内容
+  },
+  rollbackToVersion: (index: number) => {
+    const { versions } = get();
+    if (index < 0 || index >= versions.length) return;
+    const snapshot = versions[index]!;
+
+    // 恢复 agent 输出
     const agents = get().agents;
     const restored = {} as AppStore['agents'];
     for (const role of Object.keys(agents) as AgentRole[]) {
-      const a = agents[role];
+      const output = snapshot.agentOutputs[role];
       restored[role] = {
-        ...a,
+        ...agents[role],
         status: 'completed',
-        content: a.historyContent,
-        deliverable: a.historyDeliverable,
+        content: output?.content ?? '',
+        deliverable: output?.deliverable ?? '',
       };
     }
-    set({ agents: restored });
+
+    set({
+      currentVersionIndex: index,
+      currentVersion: snapshot.version,
+      previewState: { ...snapshot.previewState },
+      currentDiffs: snapshot.diffs,
+      viewingHistory: true,
+      agents: restored,
+    });
     get().resetPipeline('done');
-    get().addLog('系统已回滚至基础版本 v1.0。', 'warning');
+    get().addLog(`已回退至 ${snapshot.version}`, 'warning');
   },
 
   // ── Preview ──
@@ -148,7 +161,4 @@ export const useStore = create<AppStore>((set, get) => ({
 
   // ── Generation state ──
   hasGenerated: false,
-
-  // ── Version counter ──
-  versionCounter: 0,
 }));
