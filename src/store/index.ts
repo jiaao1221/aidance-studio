@@ -159,6 +159,17 @@ export const useStore = create<AppStore>((set, get) => ({
   viewingHistory: false,
   setViewingHistory: (val: boolean) => set({ viewingHistory: val }),
 
+  // ── Game Skills ──
+  selectedSkillIds: [] as string[],
+  toggleSkill: (id: string) => {
+    set((state) => ({
+      selectedSkillIds: state.selectedSkillIds.includes(id)
+        ? state.selectedSkillIds.filter((s) => s !== id)
+        : [...state.selectedSkillIds, id],
+    }));
+  },
+  clearSkills: () => set({ selectedSkillIds: [] }),
+
   // ── Generation state ──
   hasGenerated: false,
 }));

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rhythm-core",
+    "name": "节奏判定核心",
+    "desc": "精准的音符下落与判定区逻辑，支持 Perfect/Good/Miss 三级评分",
+    "icon": "🎵",
+    "prompt": "游戏必须包含精准的节奏判定系统：音符从顶部匀速下落，底部设置判定区，按键时机误差 <100ms 为 Perfect，<200ms 为 Good，否则 Miss。显示实时判定文字弹出动画。",
+    "tags": ["节奏判定", "Perfect/Good"]
+  },
+  {
+    "id": "combo-system",
+    "name": "连击系统",
+    "desc": "连击计数、倍率加成、连击断裂特效",
+    "icon": "🔥",
+    "prompt": "实现连击系统：连续命中累加 COMBO 计数，COMBO 越高分数倍率越大（最高 4x），Miss 时 COMBO 归零并播放断裂特效。在屏幕显著位置展示当前 COMBO 数。",
+    "tags": ["连击", "倍率"]
+  },
+  {
+    "id": "cyberpunk-style",
+    "name": "赛博朋克视觉",
+    "desc": "霓虹色彩、动态网格背景、发光特效",
+    "icon": "🌆",
+    "prompt": "视觉风格采用赛博朋克：深色背景（#0F0C29 → #302B63 渐变），动态网格线，所有 UI 元素添加青色/粉色霓虹发光效果（text-shadow/box-shadow），音符使用彩色（青/粉/紫/绿）。",
+    "tags": ["赛博朋克", "霓虹"]
+  },
+  {
+    "id": "difficulty-levels",
+    "name": "难度分级",
+    "desc": "简单/普通/困难三档，音符速度和密度自适应",
+    "icon": "⚡",
+    "prompt": "实现三档难度选择（Easy/Normal/Hard）：Easy 音符速度慢、间隔长；Normal 中等；Hard 速度快、多轨同时下落。开始页面提供难度选择，游戏中显示当前难度。",
+    "tags": ["难度", "多轨"]
+  },
+  {
+    "id": "start-end-page",
+    "name": "完整页面流程",
+    "desc": "开始页 → 游戏页 → 结算页，含最高分记录",
+    "icon": "📋",
+    "prompt": "游戏必须包含完整页面流程：①开始页（标题、最高分、开始按钮）→ ②游戏主界面 → ③结算页（本次得分、最高分、评级 S/A/B/C、重玩按钮）。最高分用 localStorage 持久化。",
+    "tags": ["开始页", "结算页", "最高分"]
+  },
+  {
+    "id": "character-animation",
+    "name": "角色动画",
+    "desc": "角色随节奏跳动，命中时播放特效动画",
+    "icon": "💃",
+    "prompt": "角色需要有丰富动画：平时循环弹跳动画，命中 Perfect 时播放放大+旋转特效，Miss 时播放抖动特效。角色使用 emoji 或 CSS 绘制，动画用 CSS keyframes 实现。",
+    "tags": ["角色", "动画"]
+  }
+]

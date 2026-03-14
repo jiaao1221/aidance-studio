@@ -6,8 +6,17 @@ import { config } from '../config.js';
  * Extract HTML code from markdown ```html code block
  */
 export function extractHtml(content: string): string | null {
-  const match = content.match(/```html\s*\n([\s\S]*?)```/);
-  return match?.[1]?.trim() ?? null;
+  // 优先匹配完整的 ```html ... ``` 代码块
+  const match = content.match(/```[Hh][Tt][Mm][Ll]?\s*\n([\s\S]*?)```/);
+  if (match?.[1]) return match[1].trim();
+  // 兜底：如果代码块被截断（没有结尾 ```），提取 ```html 之后的所有内容
+  const fallback = content.match(/```[Hh][Tt][Mm][Ll]?\s*\n([\s\S]+)/);
+  const html = fallback?.[1]?.trim();
+  if (html && html.length > 200) {
+    console.log('[Sandbox] HTML 代码块被截断，使用兜底提取');
+    return html;
+  }
+  return null;
 }
 
 /**

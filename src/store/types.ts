@@ -108,6 +108,11 @@ export interface AppStore {
   viewingHistory: boolean;
   setViewingHistory: (val: boolean) => void;
 
+  // Game Skills
+  selectedSkillIds: string[];
+  toggleSkill: (id: string) => void;
+  clearSkills: () => void;
+
   // Generation state
   hasGenerated: boolean;
 }

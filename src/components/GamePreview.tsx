@@ -1,8 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '@/store';
-import { Video, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, Gamepad2 } from 'lucide-react';
+import { Video, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, Gamepad2, ExternalLink } from 'lucide-react';
 
 const arrowIcons = [ArrowLeft, ArrowUp, ArrowDown, ArrowRight];
+
+function buildMockHtml(previewState: { bgClass: string; character: string; difficulty: string; isCyberpunk: boolean; neonScore: boolean; noteColors: string[] }): string {
+  return `<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>舞蹈节奏游戏 - Mock Preview</title>
+<style>
+  body { margin: 0; background: #111; display: flex; align-items: center; justify-content: center; height: 100vh; font-family: monospace; }
+  .game { width: 400px; height: 600px; background: ${previewState.isCyberpunk ? 'linear-gradient(135deg,#0F0C29,#302B63,#24243E)' : 'linear-gradient(180deg,#4c1d95,#312e81)'}; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px; position: relative; overflow: hidden; }
+  .score { color: ${previewState.neonScore ? '#06B6D4' : '#fff'}; font-size: 20px; font-weight: bold; text-shadow: ${previewState.neonScore ? '0 0 10px #06B6D4' : 'none'}; }
+  .combo { color: #facc15; font-size: 24px; font-weight: bold; text-shadow: ${previewState.neonScore ? '0 0 10px #EC4899' : 'none'}; }
+  .character { font-size: 80px; animation: bounce 0.8s infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-16px); } }
+  .difficulty { color: rgba(255,255,255,0.7); font-size: 11px; background: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); }
+  .keys { display: flex; gap: 16px; }
+  .key { width: 44px; height: 44px; border-radius: 50%; border: 2px solid ${previewState.isCyberpunk ? '#06B6D4' : 'rgba(255,255,255,0.6)'}; display: flex; align-items: center; justify-content: center; color: ${previewState.isCyberpunk ? '#06B6D4' : '#fff'}; font-size: 18px; box-shadow: ${previewState.isCyberpunk ? '0 0 10px rgba(6,182,212,0.5)' : 'none'}; }
+  .header { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; }
+  ${previewState.isCyberpunk ? '.cyber-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(6,182,212,0.1) 1px,transparent 1px),linear-gradient(90deg,rgba(6,182,212,0.1) 1px,transparent 1px); background-size: 30px 30px; pointer-events: none; }' : ''}
+</style>
+</head>
+<body>
+<div class="game">
+  ${previewState.isCyberpunk ? '<div class="cyber-grid"></div>' : ''}
+  <div class="header">
+    <div class="score" id="score">SCORE: 0</div>
+    <div style="text-align:right">
+      <div class="combo" id="combo">0 COMBO!</div>
+      <div class="difficulty">Difficulty: ${previewState.difficulty}</div>
+    </div>
+  </div>
+  <div class="character">${previewState.character}</div>
+  <div class="keys">
+    <div class="key">←</div>
+    <div class="key">↑</div>
+    <div class="key">↓</div>
+    <div class="key">→</div>
+  </div>
+</div>
+<script>
+  let score = 0, combo = 0;
+  setInterval(() => {
+    score += 100; combo++;
+    document.getElementById('score').textContent = 'SCORE: ' + score;
+    document.getElementById('combo').textContent = combo + ' COMBO!';
+  }, 1500);
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.key)) {
+      score += 50; combo++;
+      document.getElementById('score').textContent = 'SCORE: ' + score;
+      document.getElementById('combo').textContent = combo + ' COMBO!';
+    }
+  });
+</script>
+</body>
+</html>`;
+}
 
 export function GamePreview() {
   const previewState = useStore((s) => s.previewState);
@@ -26,6 +83,17 @@ export function GamePreview() {
     return () => clearInterval(interval);
   }, [hasGenerated, previewUrl]);
 
+  const handleOpenGame = () => {
+    if (previewUrl) {
+      window.open(previewUrl, '_blank');
+    } else if (hasGenerated) {
+      const html = buildMockHtml(previewState);
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    }
+  };
+
   return (
     <div className="p-2 flex flex-col h-full">
       {/* 标题栏 */}
@@ -38,13 +106,24 @@ export function GamePreview() {
         <span className="text-[10px] font-mono font-bold uppercase text-gray-500 dark:text-gray-400">
           Live Preview
         </span>
-        {hasGenerated ? (
-          <span className="text-red-500 text-[10px] font-bold flex items-center gap-1 animate-pulse">
-            <Video className="w-3 h-3" /> REC
-          </span>
-        ) : (
-          <span className="text-gray-400 text-[10px] font-bold">OFFLINE</span>
-        )}
+        <div className="flex items-center gap-2">
+          {hasGenerated && (
+            <button
+              onClick={handleOpenGame}
+              className="flex items-center gap-1 text-[10px] font-bold text-lightcyan dark:text-darkcyan hover:opacity-80 transition-opacity"
+              title="在新窗口打开游戏"
+            >
+              <ExternalLink className="w-3 h-3" /> 打开
+            </button>
+          )}
+          {hasGenerated ? (
+            <span className="text-red-500 text-[10px] font-bold flex items-center gap-1 animate-pulse">
+              <Video className="w-3 h-3" /> REC
+            </span>
+          ) : (
+            <span className="text-gray-400 text-[10px] font-bold">OFFLINE</span>
+          )}
+        </div>
       </div>
 
       {/* 内容区 */}
@@ -65,7 +144,7 @@ export function GamePreview() {
         <iframe
           src={previewUrl}
           className="flex-1 rounded-b-lg border-0 bg-white"
-          sandbox="allow-scripts allow-same-origin"
+          allow="keyboard-map"
           title="游戏预览"
         />
       ) : (

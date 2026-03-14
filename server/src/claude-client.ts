@@ -6,7 +6,7 @@ let client: Anthropic | null = null;
 function getClient(): Anthropic {
   if (!client) {
     client = new Anthropic({
-      apiKey: config.anthropicApiKey,
+      apiKey: config.anthropicAuthToken || config.anthropicApiKey,
       baseURL: config.anthropicBaseUrl,
     });
   }

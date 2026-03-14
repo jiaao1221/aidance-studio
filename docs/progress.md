@@ -1,6 +1,6 @@
 # AI Dance Studio — 工作进度与计划
 
-## 当前状态：Step 4 已完成，准备进入 Step 5
+## 当前状态：Step 4 已完成 + 多项功能增强，准备进入 Step 5
 
 ## 已完成工作
 
@@ -87,6 +87,25 @@
 - `src/components/VersionDiff.tsx` — 空状态文案显示当前版本号
 - `src/components/layout/LeftPanel.tsx` — 新增版本历史按钮列表 UI
 
+### Step 4 后续功能增强
+- [x] 顶部 slogan 横幅"用 AI 所长，高效生产"（App.tsx）
+- [x] 去除 VersionDiff 区域，预览区扩大至 60%（RightPanel.tsx）
+- [x] GamePreview 新增"打开"按钮，mock 模式生成 blob HTML 新窗口运行游戏
+- [x] 多模型路由：PM→ChatGPT / UI→Gemini / Dev/QA→Claude，环境变量独立配置每个 role
+- [x] 新增 OpenAI / Gemini / CLI 客户端（server/src/clients/）
+- [x] 新增 router.ts，getStreamFn(role) 按配置路由到对应模型
+- [x] AgentTabs 每个 tab 下方显示 modelLabel（从环境变量读取）
+- [x] 4 个 Agent 新增 SKILL 职责说明（agents.ts skill 字段）
+- [x] 游戏 SKILL 预置系统：6 个内置 skill + 远程加载（src/config/game-skills.ts）
+- [x] GameSkillSelector 可视化卡片选择组件（src/components/GameSkillSelector.tsx）
+- [x] selectedSkillIds 状态管理（store）
+- [x] orchestrator 收集选中 skill，注入到 dev agent context.skillPrompts
+- [x] server dev prompt 读取 skillPrompts 追加到 system prompt 约束段
+- [x] AgentRequest / AgentInvokeMessage context 类型加入 skillPrompts? 字段
+- [x] LeftPanel 集成 GameSkillSelector（PresetTags 和 ControlButtons 之间）
+- [x] LeftPanel 布局优化：移除 "Workspace" 标签，标题与 ThemeToggle 同行
+- [x] LeftPanel Workspace 卡片改为 overflow-y-auto，版本历史多时可滚动不挤压下方区域
+
 ### Step 5：部署与打磨
 - [ ] 1440px ~ 1920px 响应式适配
 - [ ] 性能优化（React.memo、组件懒加载）
@@ -110,6 +129,9 @@
 | 版本快照 | VersionSnapshot[] 数组 | 完整保存 Agent 输出 + 预览 + Diff，支持任意版本恢复 |
 | 版本链截断 | 从历史版本迭代时截断 | 类似 git 分支行为，避免版本树分叉复杂度 |
 | Mock Diff 生成 | 动态函数而非硬编码 | getPreviewState/getDiffs 支持任意版本号 |
+| 多模型路由 | 环境变量 ROLE_*_BACKEND | 每个 Agent 角色独立配置模型，零代码切换 |
+| 游戏 SKILL | 内置 + 远程加载 | mock 可用内置，生产可通过 VITE_SKILLS_URL 覆盖 |
+| SKILL 注入 | context.skillPrompts → dev system prompt | 只注入 dev agent，不影响其他角色 |
 
 ## 参考文件
 

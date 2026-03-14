@@ -11,6 +11,7 @@ export interface AgentInvokeMessage {
   context: {
     currentVersion: string;
     previousOutputs: Partial<Record<AgentRole, string>>;
+    skillPrompts?: string;
   };
 }
 

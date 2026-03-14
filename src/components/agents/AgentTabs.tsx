@@ -64,6 +64,9 @@ export function AgentTabs() {
               )}
               <span className="font-semibold text-xs">{config.label}</span>
             </div>
+            <div className="text-[9px] font-mono text-gray-400 dark:text-gray-500">
+              {config.modelLabel}
+            </div>
             <div className="text-[10px] flex items-center gap-1 font-mono">
               {agent.status === 'running' && (
                 <Loader2 className={`w-3 h-3 animate-spin ${activeColor}`} />

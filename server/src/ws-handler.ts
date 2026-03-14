@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { streamClaude } from './claude-client.js';
+import { getStreamFn } from './router.js';
 import { pmPrompt } from './prompts/pm.js';
 import { uiPrompt } from './prompts/ui.js';
 import { devPrompt } from './prompts/dev.js';
@@ -39,7 +39,8 @@ async function handleAgentInvoke(ws: WebSocket, msg: ClientMessage & { type: 'ag
   let fullContent = '';
 
   try {
-    fullContent = await streamClaude(system, userMessage, {
+    const streamFn = getStreamFn(role);
+    fullContent = await streamFn(system, userMessage, {
       onText: (text) => {
         send(ws, { type: 'chunk', requestId, chunkType: 'text', content: text });
       },
@@ -53,6 +54,14 @@ async function handleAgentInvoke(ws: WebSocket, msg: ClientMessage & { type: 'ag
     let metadata: Record<string, unknown> | undefined;
     if (role === 'dev') {
       const html = extractHtml(fullContent);
+      const codeBlockMatch = fullContent.match(/```(\w*)/);
+      // 找到 ```html 的位置，打印其后 50 字符
+      const htmlBlockStart = fullContent.indexOf('```html');
+      const htmlBlockEnd = fullContent.lastIndexOf('```');
+      console.log(`[Dev] fullContent length: ${fullContent.length}, code block tag: ${codeBlockMatch?.[1] ?? 'none'}, html extracted: ${html ? html.length + ' chars' : 'null'}`);
+      console.log(`[Dev] block start pos: ${htmlBlockStart}, block end pos: ${htmlBlockEnd}, same: ${htmlBlockStart === htmlBlockEnd}`);
+      if (htmlBlockStart >= 0) console.log(`[Dev] after \`\`\`html: [${JSON.stringify(fullContent.slice(htmlBlockStart, htmlBlockStart + 20))}]`);
+      if (htmlBlockEnd >= 0) console.log(`[Dev] around last \`\`\`: [${JSON.stringify(fullContent.slice(htmlBlockEnd - 10, htmlBlockEnd + 10))}]`);
       if (html) {
         const version = context.currentVersion || 'v1.0';
         writeSandboxFile(version, html);
