@@ -1,19 +1,13 @@
 import { GlassPanel } from '@/components/shared/GlassPanel';
 import { GamePreview } from '@/components/GamePreview';
-import { VersionDiff } from '@/components/VersionDiff';
 import { SystemLog } from '@/components/SystemLog';
 
 export function RightPanel() {
   return (
     <div className="w-[35%] h-full flex flex-col gap-4">
       {/* 游戏预览 */}
-      <GlassPanel className="h-[45%] border-[4px] border-white dark:border-[#1F2937]">
+      <GlassPanel className="h-[60%] border-[4px] border-white dark:border-[#1F2937]">
         <GamePreview />
-      </GlassPanel>
-
-      {/* 版本 Diff */}
-      <GlassPanel className="h-[25%]">
-        <VersionDiff />
       </GlassPanel>
 
       {/* 系统日志 */}

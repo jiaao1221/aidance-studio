@@ -17,6 +17,7 @@ export interface AgentRequest {
   context: {
     currentVersion: string;
     previousOutputs: Partial<Record<AgentRole, string>>;
+    skillPrompts?: string;
   };
 }
 

@@ -1,6 +1,6 @@
 # AI Dance Studio — 工作进度与计划
 
-## 当前状态：Step 3 已完成，准备进入 Step 4/5
+## 当前状态：Step 4 已完成 + 多项功能增强，准备进入 Step 5
 
 ## 已完成工作
 
@@ -66,10 +66,45 @@
 - [x] 见上方 Step 3 完成记录
 
 ### Step 4：动态版本系统
-- [ ] 支持多次迭代产生动态版本链（不再硬编码 v1.0 → v1.3）
-- [ ] 多级回退支持
-- [ ] Diff 数据由 LLM 输出动态生成
-- [ ] 版本快照存储与恢复
+- [x] 统一版本号自动递增（Mock 和 Claude 模式均为 v1.0 → v1.1 → v1.2 ...）
+- [x] 版本快照存储（每次迭代完成后保存 VersionSnapshot 到版本链）
+- [x] 多级回退支持（rollbackToVersion 可回退到任意历史版本）
+- [x] 从历史版本迭代时自动截断后续版本链
+- [x] Mock 数据从硬编码改为动态生成函数（getPreviewState / getDiffs）
+- [x] Mock 模板支持动态版本号替换（不再只有 v1.0 / v1.3）
+- [x] 左栏新增版本历史按钮列表，支持点击切换到任意版本
+- [x] VersionDiff 空状态文案适配动态版本号
+- [x] ControlButtons 回退按钮基于 currentVersionIndex 判断 disabled
+- [x] resetDemo 清空版本链和版本计数器
+
+### Step 4 改动文件清单
+- `src/store/types.ts` — rollback → rollbackToVersion，versionCounter 移入 Versions 区
+- `src/store/index.ts` — 重写版本管理逻辑，pushVersion 支持截断，rollbackToVersion 恢复完整快照
+- `src/config/mock-data.ts` — 硬编码 → getPreviewState() / getDiffs() 动态函数
+- `src/providers/mock/templates.ts` — getMockTemplate 支持动态版本号替换
+- `src/orchestrator/index.ts` — 统一版本号递增 + Build 后调用 pushVersion 保存快照
+- `src/components/prompt/ControlButtons.tsx` — 适配 rollbackToVersion + currentVersionIndex
+- `src/components/VersionDiff.tsx` — 空状态文案显示当前版本号
+- `src/components/layout/LeftPanel.tsx` — 新增版本历史按钮列表 UI
+
+### Step 4 后续功能增强
+- [x] 顶部 slogan 横幅"用 AI 所长，高效生产"（App.tsx）
+- [x] 去除 VersionDiff 区域，预览区扩大至 60%（RightPanel.tsx）
+- [x] GamePreview 新增"打开"按钮，mock 模式生成 blob HTML 新窗口运行游戏
+- [x] 多模型路由：PM→ChatGPT / UI→Gemini / Dev/QA→Claude，环境变量独立配置每个 role
+- [x] 新增 OpenAI / Gemini / CLI 客户端（server/src/clients/）
+- [x] 新增 router.ts，getStreamFn(role) 按配置路由到对应模型
+- [x] AgentTabs 每个 tab 下方显示 modelLabel（从环境变量读取）
+- [x] 4 个 Agent 新增 SKILL 职责说明（agents.ts skill 字段）
+- [x] 游戏 SKILL 预置系统：6 个内置 skill + 远程加载（src/config/game-skills.ts）
+- [x] GameSkillSelector 可视化卡片选择组件（src/components/GameSkillSelector.tsx）
+- [x] selectedSkillIds 状态管理（store）
+- [x] orchestrator 收集选中 skill，注入到 dev agent context.skillPrompts
+- [x] server dev prompt 读取 skillPrompts 追加到 system prompt 约束段
+- [x] AgentRequest / AgentInvokeMessage context 类型加入 skillPrompts? 字段
+- [x] LeftPanel 集成 GameSkillSelector（PresetTags 和 ControlButtons 之间）
+- [x] LeftPanel 布局优化：移除 "Workspace" 标签，标题与 ThemeToggle 同行
+- [x] LeftPanel Workspace 卡片改为 overflow-y-auto，版本历史多时可滚动不挤压下方区域
 
 ### Step 5：部署与打磨
 - [ ] 1440px ~ 1920px 响应式适配
@@ -90,6 +125,13 @@
 | 前后端通信 | WebSocket | 支持双向流式传输，比 SSE 更灵活 |
 | 游戏代码格式 | 单文件 HTML | 无外部依赖，iframe 直接加载 |
 | Provider 切换 | 环境变量 VITE_PROVIDER | 零代码切换 mock/claude，默认 mock 不影响开发 |
+| 版本号策略 | 统一自动递增 | Mock 和 Claude 使用相同逻辑，消除硬编码差异 |
+| 版本快照 | VersionSnapshot[] 数组 | 完整保存 Agent 输出 + 预览 + Diff，支持任意版本恢复 |
+| 版本链截断 | 从历史版本迭代时截断 | 类似 git 分支行为，避免版本树分叉复杂度 |
+| Mock Diff 生成 | 动态函数而非硬编码 | getPreviewState/getDiffs 支持任意版本号 |
+| 多模型路由 | 环境变量 ROLE_*_BACKEND | 每个 Agent 角色独立配置模型，零代码切换 |
+| 游戏 SKILL | 内置 + 远程加载 | mock 可用内置，生产可通过 VITE_SKILLS_URL 覆盖 |
+| SKILL 注入 | context.skillPrompts → dev system prompt | 只注入 dev agent，不影响其他角色 |
 
 ## 参考文件
 

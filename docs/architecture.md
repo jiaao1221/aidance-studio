@@ -29,14 +29,14 @@ src/
 │   ├── agents.ts                    # Agent 角色配置（PM/UI/Dev/QA）
 │   ├── pipeline.ts                  # Pipeline 阶段定义
 │   ├── presets.ts                   # 预置模板标签
-│   └── mock-data.ts                 # Mock 模式预览状态 + Diff 数据（按版本）
+│   └── mock-data.ts                 # Mock 模式预览状态 + Diff 动态生成函数
 ├── providers/
 │   ├── types.ts                     # AgentProvider 接口定义
 │   ├── registry.ts                  # AgentRegistry 注册中心
 │   ├── index.ts                     # 注册 MockProvider + ClaudeProvider
 │   ├── mock/
 │   │   ├── index.ts                 # MockProvider 实现（30ms 分块流式）
-│   │   └── templates.ts             # v1.0 / v1.3 Mock 数据模板
+│   │   └── templates.ts             # Mock 数据模板（v1.0 基础 + 动态版本号替换）
 │   └── claude/
 │       └── index.ts                 # ClaudeProvider（WebSocket 连接后端）
 ├── store/
@@ -46,7 +46,7 @@ src/
 │   └── index.ts                     # Pipeline 编排（顺序执行 Agent）
 └── components/
     ├── layout/
-    │   ├── LeftPanel.tsx            # 左栏：Workspace + Prompt + 控制
+    │   ├── LeftPanel.tsx            # 左栏：Workspace + 版本历史 + Prompt + 控制
     │   ├── CenterPanel.tsx          # 中栏：Pipeline + Agent 输出
     │   └── RightPanel.tsx           # 右栏：预览 + Diff + 日志
     ├── prompt/
@@ -95,7 +95,8 @@ interface AgentProvider {
 4. 全部完成后执行构建阶段，更新版本/预览/Diff
 
 区分首次生成（v1.0）和迭代，通过 `hasGenerated` 标志判断。
-Claude 模式下版本号自动递增（v1.0 → v1.1 → v1.2 ...），Mock 模式保持硬编码。
+Mock 和 Claude 模式均使用统一的版本号自动递增（v1.0 → v1.1 → v1.2 ...）。
+每次迭代完成后保存 VersionSnapshot 到版本链，支持多级回退到任意历史版本。
 
 ### 3.3 后端架构（server/）
 
@@ -120,18 +121,26 @@ server/
 前端通过 WebSocket 连接后端，后端调用 Anthropic SDK 流式生成内容。
 Dev Agent 生成的 HTML 代码自动提取并写入沙盒目录，通过 Express 静态服务提供预览。
 
-### 3.3 状态管理
+### 3.4 状态管理
 
 Zustand Store 包含：
 - 主题状态（isDark）
 - Pipeline 步骤状态
 - 4 个 Agent 的完整状态（content、status、elapsed、startedAt 等）
-- 版本信息（currentVersion、hasGenerated）
+- 版本链（versions: VersionSnapshot[]）、当前版本索引（currentVersionIndex）、版本计数器（versionCounter）
 - 预览状态（PreviewState）
 - Diff 数据
 - 日志列表
 - Prompt 输入值
 - 运行状态
+
+### 3.5 版本快照系统
+
+每次迭代完成后，orchestrator 将当前所有 Agent 输出、预览状态、Diff 数据打包为 `VersionSnapshot` 存入 `versions[]`。
+- `pushVersion(snapshot)` — 保存快照并更新 currentVersionIndex
+- `rollbackToVersion(index)` — 恢复指定版本的完整状态（Agent 输出、预览、Diff）
+- 从历史版本再次迭代时，自动截断后续版本链
+- 左栏显示版本历史按钮列表，支持点击切换到任意版本
 
 ### 3.4 CSS 动画
 

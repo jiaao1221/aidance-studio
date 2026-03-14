@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "node --loader @swc-node/register/esm src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js"
   },
@@ -15,6 +15,8 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@swc-node/register": "^1.11.1",
+    "@swc/core": "^1.15.18",
     "@types/express": "^5.0.0",
     "@types/ws": "^8.5.13",
     "tsx": "^4.19.2",

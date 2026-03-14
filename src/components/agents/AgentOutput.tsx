@@ -7,8 +7,10 @@ import { FileOutput, Clock } from 'lucide-react';
 export function AgentOutput() {
   const agents = useStore((s) => s.agents);
   const activeAgent = useStore((s) => s.activeAgent);
-  const viewingHistory = useStore((s) => s.viewingHistory);
-  const setViewingHistory = useStore((s) => s.setViewingHistory);
+  const currentVersion = useStore((s) => s.currentVersion);
+  const versions = useStore((s) => s.versions);
+  const currentVersionIndex = useStore((s) => s.currentVersionIndex);
+  const rollbackToVersion = useStore((s) => s.rollbackToVersion);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const agent = agents[activeAgent];
@@ -20,9 +22,6 @@ export function AgentOutput() {
       containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
   }, [agent.content]);
-
-  const displayContent = viewingHistory ? agent.historyContent : agent.content;
-  const displayDeliverable = viewingHistory ? agent.historyDeliverable : agent.deliverable;
 
   return (
     <div
@@ -36,40 +35,44 @@ export function AgentOutput() {
             <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
               {config?.roleDesc}
             </h3>
-            <div className="flex items-center gap-1 mt-1 text-[10px] text-gray-400 font-mono">
+            <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5 max-w-xs">
+              {config?.skill}
+            </p>
+            <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-400 font-mono">
               <Clock className="w-3 h-3" />
               最近更新: {agent.updatedAt}
             </div>
           </div>
-          <div className="flex bg-gray-100 dark:bg-gray-800 p-0.5 rounded text-[11px] font-medium">
-            <button
-              className={`px-3 py-1 rounded transition ${
-                !viewingHistory
-                  ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white'
-                  : 'text-gray-500'
-              }`}
-              onClick={() => setViewingHistory(false)}
-            >
-              当前输出
-            </button>
-            <button
-              className={`px-3 py-1 rounded transition ${
-                viewingHistory
-                  ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white'
-                  : 'text-gray-500'
-              }`}
-              onClick={() => setViewingHistory(true)}
-            >
-              v1.0 历史
-            </button>
-          </div>
+          {/* 版本切换 tabs */}
+          {versions.length > 0 && (
+            <div className="flex bg-gray-100 dark:bg-gray-800 p-0.5 rounded text-[11px] font-medium gap-0.5 max-w-[200px] overflow-x-auto">
+              {versions.map((v, i) => (
+                <button
+                  key={v.version}
+                  onClick={() => rollbackToVersion(i)}
+                  className={`px-2.5 py-1 rounded transition whitespace-nowrap ${
+                    i === currentVersionIndex
+                      ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white'
+                      : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                  }`}
+                >
+                  {v.version}
+                </button>
+              ))}
+            </div>
+          )}
+          {versions.length === 0 && currentVersion && (
+            <span className="text-[11px] font-mono text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+              {currentVersion}
+            </span>
+          )}
         </div>
 
         {/* 内容 */}
         <div className="flex-1 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
           <div className="inline-block px-2.5 py-1 bg-gray-50 dark:bg-gray-800 rounded text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-3 border border-gray-200 dark:border-gray-700">
             <FileOutput className="w-3 h-3 inline mr-1" />
-            {displayDeliverable}
+            {agent.deliverable}
           </div>
 
           <div
@@ -77,7 +80,7 @@ export function AgentOutput() {
               agent.status === 'running' ? 'typing-cursor' : ''
             }`}
           >
-            {displayContent && <ReactMarkdown>{displayContent}</ReactMarkdown>}
+            {agent.content && <ReactMarkdown>{agent.content}</ReactMarkdown>}
             {agent.content === '' && agent.status === 'idle' && (
               <span className="text-gray-400 italic">
                 等待上游节点执行完毕...

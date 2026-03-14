@@ -173,7 +173,12 @@ export function getMockTemplate(role: AgentRole, version: string): MockTemplate 
   if (version === 'v1.0') {
     return v1Templates[role];
   }
-  return v1_3Templates[role];
+  // 动态版本：基于 v1.3 模板，替换版本号
+  const base = v1_3Templates[role];
+  return {
+    deliverable: base.deliverable.replace(/v1\.3/g, version),
+    content: base.content.replace(/v1\.3/g, version).replace(/版本 1\.3/g, `版本 ${version.replace('v', '')}`),
+  };
 }
 
 export { v1Templates, v1_3Templates };

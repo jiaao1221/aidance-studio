@@ -4,9 +4,9 @@ import { runIteration, resetDemo } from '@/orchestrator';
 
 export function ControlButtons() {
   const isRunning = useStore((s) => s.isRunning);
-  const currentVersion = useStore((s) => s.currentVersion);
+  const currentVersionIndex = useStore((s) => s.currentVersionIndex);
   const iterationPrompt = useStore((s) => s.iterationPrompt);
-  const rollback = useStore((s) => s.rollback);
+  const rollbackToVersion = useStore((s) => s.rollbackToVersion);
   const initialPrompt = useStore((s) => s.initialPrompt);
   const hasGenerated = useStore((s) => s.hasGenerated);
 
@@ -20,6 +20,12 @@ export function ControlButtons() {
     runIteration(initialPrompt);
   };
 
+  const handleRollback = () => {
+    if (currentVersionIndex > 0) {
+      rollbackToVersion(currentVersionIndex - 1);
+    }
+  };
+
   const btnSecondary =
     'py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg font-semibold text-gray-700 dark:text-gray-200 shadow-sm dark:shadow-none transition-all active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2 text-sm';
 
@@ -30,8 +36,8 @@ export function ControlButtons() {
           <Play className="w-4 h-4" /> 生成项目
         </button>
         <button
-          onClick={rollback}
-          disabled={isRunning || !hasGenerated || currentVersion === 'v1.0'}
+          onClick={handleRollback}
+          disabled={isRunning || !hasGenerated || currentVersionIndex <= 0}
           className={btnSecondary}
         >
           <History className="w-4 h-4" /> 回退版本

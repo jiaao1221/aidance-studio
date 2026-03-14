@@ -3,6 +3,7 @@ import { GitMerge, ArrowRight } from 'lucide-react';
 
 export function VersionDiff() {
   const diffs = useStore((s) => s.currentDiffs);
+  const currentVersion = useStore((s) => s.currentVersion);
 
   return (
     <div className="p-4 flex flex-col h-full">
@@ -31,7 +32,7 @@ export function VersionDiff() {
         ))}
         {diffs.length === 0 && (
           <div className="h-full flex items-center justify-center text-gray-400 text-xs italic">
-            版本 v1.0 无历史变更。
+            版本 {currentVersion || 'v1.0'} 无历史变更。
           </div>
         )}
       </div>
