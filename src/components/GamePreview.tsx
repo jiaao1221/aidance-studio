@@ -107,7 +107,7 @@ export function GamePreview() {
           Live Preview
         </span>
         <div className="flex items-center gap-2">
-          {hasGenerated && (
+          {(hasGenerated || previewUrl) && (
             <button
               onClick={handleOpenGame}
               className="flex items-center gap-1 text-[10px] font-bold text-lightcyan dark:text-darkcyan hover:opacity-80 transition-opacity"
@@ -116,7 +116,7 @@ export function GamePreview() {
               <ExternalLink className="w-3 h-3" /> 打开
             </button>
           )}
-          {hasGenerated ? (
+          {(hasGenerated || previewUrl) ? (
             <span className="text-red-500 text-[10px] font-bold flex items-center gap-1 animate-pulse">
               <Video className="w-3 h-3" /> REC
             </span>
@@ -127,7 +127,15 @@ export function GamePreview() {
       </div>
 
       {/* 内容区 */}
-      {!hasGenerated ? (
+      {previewUrl ? (
+        /* Claude 模式：iframe 渲染真实游戏 */
+        <iframe
+          src={previewUrl}
+          className="flex-1 rounded-b-lg border-0 bg-white"
+          allow="keyboard-map"
+          title="游戏预览"
+        />
+      ) : !hasGenerated ? (
         <div className="flex-1 rounded-b-lg bg-gray-100 dark:bg-gray-900 flex flex-col items-center justify-center gap-4">
           <Gamepad2 className={`w-16 h-16 text-gray-400 dark:text-gray-600 ${isRunning ? 'animate-pulse' : ''}`} />
           <p className="text-gray-500 dark:text-gray-500 text-sm font-mono">
@@ -139,14 +147,6 @@ export function GamePreview() {
             </p>
           )}
         </div>
-      ) : previewUrl ? (
-        /* Claude 模式：iframe 渲染真实游戏 */
-        <iframe
-          src={previewUrl}
-          className="flex-1 rounded-b-lg border-0 bg-white"
-          allow="keyboard-map"
-          title="游戏预览"
-        />
       ) : (
         <div
           className={`flex-1 rounded-b-lg overflow-hidden relative flex flex-col items-center justify-between p-4 bg-gray-900 ${previewState.bgClass}`}

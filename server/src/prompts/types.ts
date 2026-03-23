@@ -7,5 +7,5 @@ export interface PromptPair {
 
 export type PromptBuilder = (
   prompt: string,
-  context: { currentVersion: string; previousOutputs: Partial<Record<AgentRole, string>>; skillPrompts?: string },
+  context: { currentVersion: string; previousOutputs?: Partial<Record<AgentRole, string>>; skillPrompts?: string; codeTemplate?: string },
 ) => PromptPair;

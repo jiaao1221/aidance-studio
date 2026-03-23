@@ -1,4 +1,4 @@
-import { RotateCcw, History, Cpu, Play } from 'lucide-react';
+import { RotateCcw, History, Cpu, Play, Square } from 'lucide-react';
 import { useStore } from '@/store';
 import { runIteration, resetDemo } from '@/orchestrator';
 
@@ -9,6 +9,8 @@ export function ControlButtons() {
   const rollbackToVersion = useStore((s) => s.rollbackToVersion);
   const initialPrompt = useStore((s) => s.initialPrompt);
   const hasGenerated = useStore((s) => s.hasGenerated);
+  const selectedSkillId = useStore((s) => s.selectedSkillId);
+  const stopGeneration = useStore((s) => s.stopGeneration);
 
   const handleIterate = () => {
     if (!iterationPrompt || isRunning) return;
@@ -31,28 +33,39 @@ export function ControlButtons() {
 
   return (
     <div className="mt-auto flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
-        <button onClick={handleGenerate} disabled={isRunning || hasGenerated} className={btnSecondary}>
-          <Play className="w-4 h-4" /> 生成项目
-        </button>
+      {isRunning ? (
         <button
-          onClick={handleRollback}
-          disabled={isRunning || !hasGenerated || currentVersionIndex <= 0}
-          className={btnSecondary}
+          onClick={stopGeneration}
+          className="w-full py-3 bg-red-500 dark:bg-red-600 text-white hover:bg-red-600 dark:hover:bg-red-500 rounded-lg font-bold transition-all shadow-md active:scale-95 flex justify-center items-center gap-2"
         >
-          <History className="w-4 h-4" /> 回退版本
+          <Square className="w-4 h-4" /> 终止生成
         </button>
-      </div>
-      <button
-        onClick={handleIterate}
-        disabled={isRunning || !hasGenerated || !iterationPrompt}
-        className="w-full py-3 bg-lightcyan dark:bg-darkcyan text-white dark:text-darkbg hover:bg-cyan-500 dark:hover:bg-cyan-300 rounded-lg font-bold transition-all shadow-md dark:shadow-[0_0_15px_rgba(69,243,255,0.4)] active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2"
-      >
-        <Cpu className="w-4 h-4" /> 开始迭代构建
-      </button>
-      <button onClick={resetDemo} disabled={isRunning || !hasGenerated} className={btnSecondary}>
-        <RotateCcw className="w-4 h-4" /> 重置演示
-      </button>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <button onClick={handleGenerate} disabled={hasGenerated || !selectedSkillId} className={btnSecondary}>
+              <Play className="w-4 h-4" /> 生成项目
+            </button>
+            <button
+              onClick={handleRollback}
+              disabled={!hasGenerated || currentVersionIndex <= 0}
+              className={btnSecondary}
+            >
+              <History className="w-4 h-4" /> 回退版本
+            </button>
+          </div>
+          <button
+            onClick={handleIterate}
+            disabled={!hasGenerated || !iterationPrompt}
+            className="w-full py-3 bg-lightcyan dark:bg-darkcyan text-white dark:text-darkbg hover:bg-cyan-500 dark:hover:bg-cyan-300 rounded-lg font-bold transition-all shadow-md dark:shadow-[0_0_15px_rgba(69,243,255,0.4)] active:scale-95 disabled:opacity-50 flex justify-center items-center gap-2"
+          >
+            <Cpu className="w-4 h-4" /> 开始迭代构建
+          </button>
+          <button onClick={resetDemo} disabled={!hasGenerated} className={btnSecondary}>
+            <RotateCcw className="w-4 h-4" /> 重置演示
+          </button>
+        </>
+      )}
     </div>
   );
 }

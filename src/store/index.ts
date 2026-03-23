@@ -147,8 +147,9 @@ export const useStore = create<AppStore>((set, get) => ({
   clearLogs: () => set({ logs: [] }),
 
   // ── Prompt ──
-  initialPrompt: '生成一个舞蹈节奏小游戏，玩家根据方向键完成舞步，有计分、连击和结束页，整体风格活泼炫酷。',
-  iterationPrompt: '把角色改成熊猫，背景改成赛博朋克风，降低难度，增加 Perfect / Good 评分反馈。',
+  initialPrompt: '生成一个火柴人平台跳跃小游戏，火柴人角色在霓虹风格的平台间跳跃收集星星，有计分、连击和结束页，整体风格为深色背景+霓虹线条+粒子特效。',
+  iterationPrompt: '增加双段跳能力，添加移动平台和尖刺障碍物，加入无敌星星道具，提升粒子特效密度。',
+  setInitialPrompt: (val: string) => set({ initialPrompt: val }),
   setIterationPrompt: (val: string) => set({ iterationPrompt: val }),
 
   // ── Running ──
@@ -160,16 +161,23 @@ export const useStore = create<AppStore>((set, get) => ({
   setViewingHistory: (val: boolean) => set({ viewingHistory: val }),
 
   // ── Game Skills ──
-  selectedSkillIds: [] as string[],
-  toggleSkill: (id: string) => {
-    set((state) => ({
-      selectedSkillIds: state.selectedSkillIds.includes(id)
-        ? state.selectedSkillIds.filter((s) => s !== id)
-        : [...state.selectedSkillIds, id],
-    }));
+  selectedSkillId: null as string | null,
+  selectSkill: (id: string) => {
+    set({ selectedSkillId: id });
   },
-  clearSkills: () => set({ selectedSkillIds: [] }),
 
   // ── Generation state ──
   hasGenerated: false,
+
+  // ── Abort control ──
+  abortController: null,
+  setAbortController: (ac: AbortController | null) => set({ abortController: ac }),
+  stopGeneration: () => {
+    const ac = get().abortController;
+    if (ac) {
+      ac.abort();
+      set({ abortController: null, isRunning: false });
+      get().addLog('用户终止了生成流程。', 'warning');
+    }
+  },
 }));

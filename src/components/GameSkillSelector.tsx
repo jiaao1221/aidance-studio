@@ -5,14 +5,22 @@ import type { GameSkill } from '@/config/game-skills';
 import { Sparkles, ChevronDown, ChevronUp, Check } from 'lucide-react';
 
 export function GameSkillSelector() {
-  const selectedSkillIds = useStore((s) => s.selectedSkillIds);
-  const toggleSkill = useStore((s) => s.toggleSkill);
+  const selectedSkillId = useStore((s) => s.selectedSkillId);
+  const selectSkill = useStore((s) => s.selectSkill);
+  const setInitialPrompt = useStore((s) => s.setInitialPrompt);
   const [skills, setSkills] = useState<GameSkill[]>([]);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
 
   useEffect(() => {
     loadSkills().then(setSkills);
   }, []);
+
+  const selectedSkill = skills.find((s) => s.id === selectedSkillId);
+
+  const handleSelect = (skill: GameSkill) => {
+    selectSkill(skill.id);
+    setInitialPrompt(skill.prompt);
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -23,9 +31,9 @@ export function GameSkillSelector() {
         <span className="flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-lightcyan dark:text-darkcyan" />
           游戏 SKILL
-          {selectedSkillIds.length > 0 && (
+          {selectedSkill && (
             <span className="px-1.5 py-0.5 bg-lightcyan/20 dark:bg-darkcyan/20 text-lightcyan dark:text-darkcyan rounded text-[10px] font-bold">
-              {selectedSkillIds.length}
+              {selectedSkill.name}
             </span>
           )}
         </span>
@@ -33,38 +41,38 @@ export function GameSkillSelector() {
       </button>
 
       {expanded && (
-        <div className="grid grid-cols-2 gap-1.5">
-          {skills.map((skill) => {
-            const selected = selectedSkillIds.includes(skill.id);
-            return (
-              <button
-                key={skill.id}
-                onClick={() => toggleSkill(skill.id)}
-                title={skill.desc}
-                className={`relative text-left rounded-lg px-2.5 py-2 border transition-all ${
-                  selected
-                    ? 'bg-lightcyan/10 dark:bg-darkcyan/10 border-lightcyan/50 dark:border-darkcyan/50'
-                    : 'bg-white dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
-                }`}
-              >
-                {selected && (
-                  <span className="absolute top-1 right-1.5">
-                    <Check className="w-2.5 h-2.5 text-lightcyan dark:text-darkcyan" />
-                  </span>
-                )}
-                <div className="text-base leading-none mb-1">{skill.icon}</div>
-                <div className={`text-[10px] font-semibold leading-tight ${
-                  selected ? 'text-lightcyan dark:text-darkcyan' : 'text-gray-700 dark:text-gray-200'
-                }`}>
-                  {skill.name}
-                </div>
-                <div className="text-[9px] text-gray-400 dark:text-gray-500 mt-0.5 leading-tight line-clamp-2">
-                  {skill.desc}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+        {skills.map((skill) => {
+          const selected = skill.id === selectedSkillId;
+          return (
+            <button
+              key={skill.id}
+              onClick={() => handleSelect(skill)}
+              title={skill.desc}
+              className={`relative text-left rounded-lg px-2.5 py-2 border transition-all ${
+                selected
+                  ? 'bg-lightcyan/10 dark:bg-darkcyan/10 border-lightcyan/50 dark:border-darkcyan/50'
+                  : 'bg-white dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+              }`}
+            >
+              {selected && (
+                <span className="absolute top-1 right-1.5">
+                  <Check className="w-2.5 h-2.5 text-lightcyan dark:text-darkcyan" />
+                </span>
+              )}
+              <div className="text-base leading-none mb-1">{skill.icon}</div>
+              <div className={`text-[10px] font-semibold leading-tight ${
+                selected ? 'text-lightcyan dark:text-darkcyan' : 'text-gray-700 dark:text-gray-200'
+              }`}>
+                {skill.name}
+              </div>
+              <div className="text-[9px] text-gray-400 dark:text-gray-500 mt-0.5 leading-tight line-clamp-2">
+                {skill.desc}
+              </div>
+            </button>
+          );
+        })}
+      </div>
       )}
     </div>
   );

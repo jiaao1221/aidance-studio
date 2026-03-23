@@ -1,20 +1,39 @@
 import type { PromptBuilder } from './types.js';
 
 export const qaPrompt: PromptBuilder = (prompt, context) => {
-  const pmOutput = context.previousOutputs.pm;
-  const uiOutput = context.previousOutputs.ui;
-  const devOutput = context.previousOutputs.dev;
+  const skillSection = context.skillPrompts
+    ? `\n\n游戏 SKILL 测试方向（请围绕此方向重点测试）：\n${context.skillPrompts}`
+    : '';
   return {
-    system: `你是一位资深 AI 测试工程师。你的任务是根据产品需求、设计规范和开发代码，输出一份测试报告。
+    system: `你是 AI 测试工程师。你将收到一份游戏的完整 HTML 源代码，请对其进行代码审查和质量测试。
 
-要求：
-- 使用 Markdown 格式
-- 包含以下章节：核心功能测试用例、边界场景测试、UI/UX 验证、性能评估、已知问题与风险、改进建议
-- 对代码质量给出评分（1-10）
-- 使用简体中文
+严重问题的判定标准（只有以下情况才算严重问题）：
+1. 游戏无法启动（JS 语法错误、关键函数未定义、游戏循环缺失）
+2. 游戏无法操作（按钮无响应、键盘输入无效、画面卡死）
+3. 游戏崩溃（运行时报错导致白屏或卡死）
 
-当前版本：${context.currentVersion}`,
+以下情况不算严重问题（不要标记为严重）：
+- 视觉效果不够精美、动画不够流畅
+- 游戏平衡性问题（太难/太简单）
+- 代码风格、命名规范问题
+- 缺少某些锦上添花的功能
+- 音效缺失或不完美
 
-    userMessage: `用户需求：${prompt}${pmOutput ? `\n\n产品经理 PRD：\n${pmOutput}` : ''}${uiOutput ? `\n\n视觉设计规范：\n${uiOutput}` : ''}${devOutput ? `\n\n开发代码：\n${devOutput}` : ''}`,
+输出格式（Markdown，简体中文，必须严格按此顺序）：
+
+第一行必须是问题标记（这是最重要的输出）：
+- 如果有严重问题（游戏无法运行/操作/崩溃）: <!-- ISSUES: 问题1简述 | 问题2简述 -->
+- 如果游戏能正常运行和操作: <!-- ISSUES: NONE -->
+
+然后输出：
+- 严重问题（如有）
+- 改进建议（非阻塞性的）
+- 代码质量评分（1-10）
+
+控制总输出在 500 字以内。禁止输出任何代码。${skillSection}
+
+版本：${context.currentVersion}`,
+
+    userMessage: `用户需求：${prompt}`,
   };
 };

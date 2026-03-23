@@ -1,15 +1,15 @@
 import type { AgentRole } from '@/providers/types';
 
 // 环境变量驱动 provider 选择：VITE_PROVIDER=mock|claude，默认 mock
-const activeProvider = import.meta.env.VITE_PROVIDER || 'mock';
+const activeProvider = import.meta.env.VITE_PROVIDER || 'claude';
 const isMock = activeProvider === 'mock';
 
 // 每个 role 对应的模型标签（生产环境从环境变量读取，mock 时显示 Mock）
 const roleModelLabels: Record<AgentRole, string> = {
   pm:  isMock ? 'Mock' : (import.meta.env.VITE_ROLE_PM_MODEL  || 'ChatGPT'),
   ui:  isMock ? 'Mock' : (import.meta.env.VITE_ROLE_UI_MODEL  || 'Gemini'),
-  dev: isMock ? 'Mock' : (import.meta.env.VITE_ROLE_DEV_MODEL || 'Claude'),
-  qa:  isMock ? 'Mock' : (import.meta.env.VITE_ROLE_QA_MODEL  || 'Claude'),
+  dev: isMock ? 'Mock' : (import.meta.env.VITE_ROLE_DEV_MODEL || 'Claude Opus 4.6'),
+  qa:  isMock ? 'Mock' : (import.meta.env.VITE_ROLE_QA_MODEL  || 'Claude Opus 4.6'),
 };
 
 export interface AgentConfig {

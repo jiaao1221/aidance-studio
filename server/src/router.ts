@@ -1,4 +1,4 @@
-import { streamClaude } from './clients/claude-client.js';
+import { streamClaude, streamClaudeMultiTurn } from './clients/claude-client.js';
 import { streamOpenAI } from './clients/openai-client.js';
 import { streamGemini } from './clients/gemini-client.js';
 import { streamCli } from './cli-client.js';
@@ -19,4 +19,5 @@ export function getStreamFn(role: AgentRole) {
   }
 }
 
+export { streamClaudeMultiTurn };
 export type { StreamCallbacks };

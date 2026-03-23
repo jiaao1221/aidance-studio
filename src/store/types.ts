@@ -109,10 +109,17 @@ export interface AppStore {
   setViewingHistory: (val: boolean) => void;
 
   // Game Skills
-  selectedSkillIds: string[];
-  toggleSkill: (id: string) => void;
-  clearSkills: () => void;
+  selectedSkillId: string | null;
+  selectSkill: (id: string) => void;
+
+  // Prompt
+  setInitialPrompt: (val: string) => void;
 
   // Generation state
   hasGenerated: boolean;
+
+  // Abort control
+  abortController: AbortController | null;
+  setAbortController: (ac: AbortController | null) => void;
+  stopGeneration: () => void;
 }

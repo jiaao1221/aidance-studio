@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>霓虹弓手 - 火柴人射靶</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0f;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden;font-family:'Arial',sans-serif}
+canvas{display:block;cursor:crosshair}
+#hud{position:absolute;top:0;left:50%;transform:translateX(-50%);width:800px;pointer-events:none;display:flex;justify-content:space-between;padding:8px 16px;color:#fff;font-size:13px}
+#score-val{font-size:22px;font-weight:bold;color:#ffd700;text-shadow:0 0 10px #ffd700}
+#round-val{font-size:16px;color:#00d4ff;text-shadow:0 0 8px #00d4ff}
+#wind-val{font-size:14px;color:#00ff88;text-shadow:0 0 6px #00ff88}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div>SCORE <span id="score-val">0</span></div>
+  <div id="round-val">ROUND 1/10</div>
+  <div id="wind-val">WIND: 0</div>
+</div>
+<canvas id="c"></canvas>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W=800,H=500;
+function resize(){const s=Math.min(window.innerWidth/W,window.innerHeight/H);canvas.width=W;canvas.height=H;canvas.style.width=W*s+'px';canvas.style.height=H*s+'px';}
+resize();window.addEventListener('resize',resize);
+
+let state='menu',score=0,round=1,maxRounds=10;
+let hiScore=parseInt(localStorage.getItem('archery_hi')||'0');
+let shakeX=0,shakeY=0,shakeDur=0,shakeIntensity=0,flashAlpha=0,flashColor='#fff',chromaOffset=0;
+let lastTime=0,dt=0,beatPhase=0;
+const GY=H-60;
+
+// archer
+const archerX=120,archerY=GY;
+let aimAngle=-0.3,charging=false,chargeTime=0;
+let mouseX=W/2,mouseY=H/2;
+
+// arrow in flight
+let arrow=null; // {x,y,vx,vy,trail:[]}
+
+// target
+let targetY=GY-100,targetDir=1,targetSpeed=40;
+const targetX=650,targetMinY=100,targetMaxY=GY-40;
+const rings=[{r:12,pts:100,col:'#ff4757'},{r:24,pts:70,col:'#ffd700'},{r:38,pts:40,col:'#00d4ff'},{r:54,pts:20,col:'#00ff88'}];
+
+// wind
+let wind=0;
+
+// round state
+let roundPhase='aim'; // aim|flight|score
+let roundText='',roundColor='',scoreTimer=0;
+let roundScores=[];
+let totalShots=0,totalHits=0;
+
+// audio
+let AC=null;
+function getAC(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();return AC;}
+function tone(freq,type,vol,dur,when){const ac=getAC(),t=when||ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.start(t);o.stop(t+dur);}
+function sfx(type){
+  const ac=getAC();
+  if(type==='shoot'){tone(300,'sine',0.15,0.08);tone(200,'sine',0.1,0.06,ac.currentTime+0.03);}
+  else if(type==='hit'){tone(800,'sine',0.2,0.1);tone(1000,'sine',0.15,0.08,ac.currentTime+0.05);}
+  else if(type==='bullseye'){tone(523,'sine',0.2,0.1);tone(659,'sine',0.18,0.1,ac.currentTime+0.08);tone(784,'sine',0.15,0.12,ac.currentTime+0.16);}
+  else if(type==='miss'){tone(150,'sawtooth',0.12,0.2);}
+}
+
+// particles
+let particles=[];
+function spawnBurst(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=2+Math.random()*4;particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,color,r:2+Math.random()*3});}}
+
+let dust=[];
+function initDust(){dust=[];for(let i=0;i<40;i++)dust.push({x:Math.random()*W,y:Math.random()*H,r:0.5+Math.random()*1.5,vx:(Math.random()-0.5)*0.3,vy:-0.1-Math.random()*0.3,alpha:0.1+Math.random()*0.3});}
+initDust();
+
+function newWind(){wind=(Math.random()-0.5)*4*(1+round*0.2);document.getElementById('wind-val').textContent='WIND: '+(wind>0?'→':'←')+' '+Math.abs(wind).toFixed(1);}
+
+// --- Drawing helpers ---
+function neonText(text,x,y,color,size){for(let p=0;p<3;p++){ctx.save();ctx.font=`bold ${size}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowBlur=[20,10,0][p];ctx.shadowColor=color;ctx.globalAlpha=[0.3,0.6,1][p];ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();}}
+
+function drawBackground(){
+  ctx.fillStyle='#0a0a0f';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.strokeStyle='#1a1a2e';ctx.lineWidth=1;ctx.globalAlpha=0.3;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.restore();
+  // ground line
+  ctx.save();ctx.strokeStyle='#00d4ff';ctx.lineWidth=2;ctx.shadowBlur=10;ctx.shadowColor='#00d4ff';ctx.globalAlpha=0.4;
+  ctx.beginPath();ctx.moveTo(0,GY+20);ctx.lineTo(W,GY+20);ctx.stroke();ctx.restore();
+}
+
+function postProcess(){
+  if(chromaOffset>0.5){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.12;ctx.drawImage(canvas,-chromaOffset,0);ctx.drawImage(canvas,chromaOffset,0);ctx.restore();}
+  const vg=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.85);vg.addColorStop(0,'transparent');vg.addColorStop(1,'rgba(0,0,0,0.6)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.globalAlpha=0.04;ctx.fillStyle='#000';for(let y=0;y<H;y+=2)ctx.fillRect(0,y,W,1);ctx.restore();
+}
+
+function drawJoint(x,y,r,col){ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=6;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+
+function drawStickman(cx,cy,color,armAngle){
+  const bob=Math.sin(beatPhase*Math.PI*4)*1;
+  for(let pass=0;pass<3;pass++){
+    const w=[8,4.5,2.5][pass],blur=[20,10,0][pass],al=[0.18,0.5,1][pass];
+    const col=pass===2?'#fff':pass===1?color:color+'88';
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.shadowBlur=blur;ctx.shadowColor=color;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(cx,cy-36+bob,10,0,Math.PI*2);ctx.stroke();
+    if(pass===2){ctx.fillStyle='#0a0a0f';ctx.beginPath();ctx.arc(cx-3,cy-38+bob,2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(cx+3,cy-38+bob,2,0,Math.PI*2);ctx.fill();}
+    ctx.beginPath();ctx.moveTo(cx,cy-26+bob);ctx.lineTo(cx,cy+0+bob);ctx.stroke();
+    const bax=cx+22*Math.cos(armAngle),bay=cy-20+bob+22*Math.sin(armAngle);
+    ctx.beginPath();ctx.moveTo(cx,cy-20+bob);ctx.lineTo(bax,bay);ctx.stroke();
+    const dax=cx-12*Math.cos(armAngle),day=cy-20+bob-12*Math.sin(armAngle);
+    ctx.beginPath();ctx.moveTo(cx,cy-20+bob);ctx.lineTo(dax,day);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx,cy+0+bob);ctx.lineTo(cx-10,cy+18+bob);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx,cy+0+bob);ctx.lineTo(cx+10,cy+18+bob);ctx.stroke();
+    ctx.restore();
+  }
+  drawJoint(cx,cy-20+bob,2.5,color);drawJoint(cx,cy+0+bob,2.5,color);
+}
+
+function drawBow(cx,cy,angle,power){
+  const bob=Math.sin(beatPhase*Math.PI*4)*1;
+  const bx=cx+22*Math.cos(angle),by=cy-20+bob+22*Math.sin(angle);
+  ctx.save();ctx.translate(bx,by);ctx.rotate(angle);
+  for(let pass=0;pass<3;pass++){
+    const w=[6,3,1.5][pass],blur=[14,6,0][pass],al=[0.2,0.5,1][pass];
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=pass===2?'#ffd700':'#ffd70088';ctx.lineWidth=w;ctx.shadowBlur=blur;ctx.shadowColor='#ffd700';
+    ctx.beginPath();ctx.arc(0,0,20,-Math.PI*0.4,Math.PI*0.4);ctx.stroke();ctx.restore();
+  }
+  const pull=power*12;
+  ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.globalAlpha=0.8;
+  ctx.beginPath();ctx.moveTo(20*Math.cos(-Math.PI*0.4),20*Math.sin(-Math.PI*0.4));
+  ctx.lineTo(-pull,0);ctx.lineTo(20*Math.cos(Math.PI*0.4),20*Math.sin(Math.PI*0.4));ctx.stroke();
+  if(roundPhase==='aim'&&charging){
+    ctx.strokeStyle='#00ff88';ctx.lineWidth=2;ctx.shadowBlur=8;ctx.shadowColor='#00ff88';
+    ctx.beginPath();ctx.moveTo(-pull,0);ctx.lineTo(25,0);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(20,-4);ctx.moveTo(25,0);ctx.lineTo(20,4);ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTarget(tx,ty){
+  for(let i=rings.length-1;i>=0;i--){
+    const ring=rings[i];
+    for(let pass=0;pass<3;pass++){
+      const blur=[16,8,0][pass],al=[0.15,0.4,1][pass];
+      ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=ring.col;ctx.lineWidth=[5,3,1.5][pass];
+      ctx.shadowBlur=blur;ctx.shadowColor=ring.col;
+      ctx.beginPath();ctx.arc(tx,ty,ring.r,0,Math.PI*2);ctx.stroke();ctx.restore();
+    }
+  }
+  // bullseye dot
+  ctx.save();ctx.fillStyle='#ff4757';ctx.shadowBlur=12;ctx.shadowColor='#ff4757';
+  ctx.beginPath();ctx.arc(tx,ty,4,0,Math.PI*2);ctx.fill();ctx.restore();
+  // stand
+  ctx.save();ctx.strokeStyle='#555';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(tx,ty+rings[3].r);ctx.lineTo(tx,GY+20);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(tx-15,GY+20);ctx.lineTo(tx+15,GY+20);ctx.stroke();ctx.restore();
+}
+
+function drawWindIndicator(){
+  const wx=W/2,wy=30,len=Math.abs(wind)*12;
+  ctx.save();ctx.strokeStyle='#00ff88';ctx.lineWidth=2;ctx.shadowBlur=6;ctx.shadowColor='#00ff88';ctx.globalAlpha=0.8;
+  ctx.beginPath();ctx.moveTo(wx-len*(wind>0?0:1),wy);ctx.lineTo(wx+len*(wind>0?1:0),wy);ctx.stroke();
+  const dir=wind>0?1:-1;const ex=wx+len*dir;
+  ctx.beginPath();ctx.moveTo(ex,wy);ctx.lineTo(ex-6*dir,wy-4);ctx.moveTo(ex,wy);ctx.lineTo(ex-6*dir,wy+4);ctx.stroke();
+  ctx.restore();
+}
+
+function drawPowerBar(){
+  if(!charging)return;
+  const bx=20,by=GY-80,bw=12,bh=120;
+  ctx.save();ctx.strokeStyle='#555';ctx.lineWidth=1;ctx.strokeRect(bx,by,bw,bh);
+  const fill=chargeTime;
+  const col=fill<0.5?'#00ff88':fill<0.8?'#ffd700':'#ff4757';
+  ctx.fillStyle=col;ctx.shadowBlur=8;ctx.shadowColor=col;
+  ctx.fillRect(bx+1,by+bh*(1-fill),bw-2,bh*fill);ctx.restore();
+}
+
+function drawArrow(a){
+  const ang=Math.atan2(a.vy,a.vx);
+  // trail
+  ctx.save();
+  for(let i=0;i<a.trail.length;i++){
+    const t=a.trail[i],al=(i/a.trail.length)*0.6;
+    ctx.globalAlpha=al;ctx.fillStyle='#00ff88';ctx.shadowBlur=6;ctx.shadowColor='#00ff88';
+    ctx.beginPath();ctx.arc(t.x,t.y,1.5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  // arrow body
+  for(let pass=0;pass<3;pass++){
+    const w=[5,3,1.5][pass],blur=[12,5,0][pass],al=[0.2,0.5,1][pass];
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=pass===2?'#fff':'#00ff8888';ctx.lineWidth=w;
+    ctx.shadowBlur=blur;ctx.shadowColor='#00ff88';
+    ctx.beginPath();ctx.moveTo(a.x-Math.cos(ang)*18,a.y-Math.sin(ang)*18);ctx.lineTo(a.x,a.y);ctx.stroke();
+    // arrowhead
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x-Math.cos(ang-0.3)*8,a.y-Math.sin(ang-0.3)*8);
+    ctx.moveTo(a.x,a.y);ctx.lineTo(a.x-Math.cos(ang+0.3)*8,a.y-Math.sin(ang+0.3)*8);ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// --- Game logic ---
+function startGame(){
+  score=0;round=1;roundScores=[];totalShots=0;totalHits=0;
+  particles=[];flashAlpha=0;shakeDur=0;chromaOffset=0;arrow=null;
+  document.getElementById('score-val').textContent='0';
+  document.getElementById('round-val').textContent='ROUND 1/'+maxRounds;
+  state='playing';startRound();
+}
+
+function startRound(){
+  roundPhase='aim';charging=false;chargeTime=0;arrow=null;
+  targetSpeed=40+round*8;
+  targetDir=Math.random()>0.5?1:-1;
+  newWind();
+  document.getElementById('round-val').textContent='ROUND '+round+'/'+maxRounds;
+}
+
+function shoot(){
+  if(roundPhase!=='aim')return;
+  const power=300+chargeTime*500;
+  const bob=Math.sin(beatPhase*Math.PI*4)*1;
+  const sx=archerX+22*Math.cos(aimAngle),sy=archerY-20+bob+22*Math.sin(aimAngle);
+  arrow={x:sx,y:sy,vx:Math.cos(aimAngle)*power,vy:Math.sin(aimAngle)*power,trail:[]};
+  roundPhase='flight';charging=false;totalShots++;
+  sfx('shoot');
+}
+
+function checkHit(){
+  if(!arrow)return;
+  const dx=arrow.x-targetX,dy=arrow.y-targetY;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  let pts=0,txt='MISS',col='#ff4757';
+  for(let i=0;i<rings.length;i++){
+    if(dist<=rings[i].r){pts=rings[i].pts;break;}
+  }
+  if(pts===100){txt='BULLSEYE!';col='#ff4757';sfx('bullseye');spawnBurst(arrow.x,arrow.y,'#ff4757',30);spawnBurst(arrow.x,arrow.y,'#ffd700',20);shakeIntensity=6;shakeDur=0.2;flashAlpha=0.3;flashColor='#ffd700';chromaOffset=4;totalHits++;}
+  else if(pts===70){txt='GREAT! +70';col='#ffd700';sfx('hit');spawnBurst(arrow.x,arrow.y,'#ffd700',20);shakeIntensity=3;shakeDur=0.1;totalHits++;}
+  else if(pts===40){txt='GOOD +40';col='#00d4ff';sfx('hit');spawnBurst(arrow.x,arrow.y,'#00d4ff',12);totalHits++;}
+  else if(pts===20){txt='OK +20';col='#00ff88';sfx('hit');spawnBurst(arrow.x,arrow.y,'#00ff88',8);totalHits++;}
+  else{sfx('miss');}
+  score+=pts;roundScores.push(pts);
+  document.getElementById('score-val').textContent=score;
+  roundText=txt;roundColor=col;roundPhase='score';scoreTimer=1.5;
+}
+
+function nextRound(){
+  round++;
+  if(round>maxRounds){state='results';return;}
+  startRound();
+}
+
+// --- Update ---
+function update(){
+  beatPhase=(beatPhase+dt*2)%1;
+  if(shakeDur>0){shakeDur-=dt;const p=shakeDur/0.2;shakeX=(Math.random()-0.5)*shakeIntensity*p;shakeY=(Math.random()-0.5)*shakeIntensity*p;if(shakeDur<=0){shakeX=0;shakeY=0;}}
+  if(flashAlpha>0)flashAlpha=Math.max(0,flashAlpha-dt*2);
+  if(chromaOffset>0)chromaOffset*=0.92;
+  dust.forEach(d=>{d.x+=d.vx+wind*0.1;d.y+=d.vy;if(d.y<-5){d.y=H+5;d.x=Math.random()*W;}if(d.x<0)d.x=W;if(d.x>W)d.x=0;});
+  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.08;p.life-=dt*1.8;return p.life>0;});
+
+  if(state!=='playing')return;
+
+  // target movement
+  targetY+=targetDir*targetSpeed*dt;
+  if(targetY<targetMinY){targetY=targetMinY;targetDir=1;}
+  if(targetY>targetMaxY){targetY=targetMaxY;targetDir=-1;}
+
+  // aim angle from mouse
+  if(roundPhase==='aim'){
+    const rect=canvas.getBoundingClientRect();
+    const sx=W/rect.width,sy=H/rect.height;
+    const mx2=mouseX,my2=mouseY;
+    aimAngle=Math.atan2(my2-(archerY-20),mx2-archerX);
+    aimAngle=Math.max(-Math.PI*0.45,Math.min(0.1,aimAngle));
+    if(charging){chargeTime=Math.min(1,chargeTime+dt*0.8);}
+  }
+
+  // arrow flight
+  if(roundPhase==='flight'&&arrow){
+    arrow.trail.push({x:arrow.x,y:arrow.y});
+    if(arrow.trail.length>25)arrow.trail.shift();
+    arrow.x+=arrow.vx*dt;arrow.y+=arrow.vy*dt;
+    arrow.vy+=380*dt; // gravity
+    arrow.vx+=wind*30*dt; // wind
+    // check hit target
+    const dx=arrow.x-targetX,dy=arrow.y-targetY;
+    if(Math.sqrt(dx*dx+dy*dy)<rings[3].r+5){checkHit();}
+    // out of bounds
+    else if(arrow.x>W+20||arrow.y>H+20||arrow.x<-20||arrow.y<-50){
+      roundText='MISS';roundColor='#ff4757';roundScores.push(0);
+      roundPhase='score';scoreTimer=1.2;sfx('miss');
+    }
+  }
+
+  // score display timer
+  if(roundPhase==='score'){scoreTimer-=dt;if(scoreTimer<=0)nextRound();}
+}
+
+// --- Draw ---
+function draw(){
+  ctx.save();if(shakeDur>0)ctx.translate(shakeX,shakeY);
+  drawBackground();
+  dust.forEach(d=>{ctx.save();ctx.globalAlpha=d.alpha*0.6;ctx.fillStyle='#8888aa';ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fill();ctx.restore();});
+
+  if(state==='playing'||state==='paused'){
+    drawTarget(targetX,targetY);
+    drawStickman(archerX,archerY,'#00d4ff',aimAngle);
+    drawBow(archerX,archerY,aimAngle,charging?chargeTime:0);
+    drawWindIndicator();
+    if(charging)drawPowerBar();
+    if(arrow&&(roundPhase==='flight'||roundPhase==='score'))drawArrow(arrow);
+    if(roundPhase==='score')neonText(roundText,W/2,H/2-40,roundColor,32);
+    particles.forEach(p=>{ctx.save();ctx.globalAlpha=p.life*0.9;ctx.shadowBlur=10;ctx.shadowColor=p.color;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();});
+    if(flashAlpha>0){ctx.save();ctx.globalAlpha=flashAlpha;ctx.fillStyle=flashColor;ctx.fillRect(0,0,W,H);ctx.restore();}
+  }
+  postProcess();
+
+  if(state==='menu'){
+    ctx.fillStyle='rgba(0,0,0,0.7)';ctx.fillRect(0,0,W,H);
+    neonText('霓虹弓手',W/2,H/2-100,'#ffd700',42);
+    neonText('火柴人射靶',W/2,H/2-55,'#00d4ff',20);
+    ctx.fillStyle='#aaa';ctx.font='14px Arial';ctx.textAlign='center';
+    ctx.fillText('鼠标瞄准 · 按住蓄力 · 松开射箭',W/2,H/2);
+    ctx.fillText('风力影响箭矢轨迹',W/2,H/2+25);
+    neonText('按任意键开始',W/2,H/2+70,'#00ff88',18);
+    ctx.fillStyle='#666';ctx.font='13px Arial';ctx.textAlign='center';
+    ctx.fillText('最高分: '+hiScore,W/2,H/2+110);
+  } else if(state==='paused'){
+    ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,0,W,H);
+    neonText('暂停',W/2,H/2-20,'#ffd700',36);
+    ctx.fillStyle='#aaa';ctx.font='14px Arial';ctx.textAlign='center';ctx.fillText('按 ESC 继续',W/2,H/2+30);
+  } else if(state==='results'){
+    ctx.fillStyle='rgba(0,0,0,0.82)';ctx.fillRect(0,0,W,H);
+    const rating=score>=800?'S':score>=600?'A':score>=400?'B':'C';
+    const ratingCol=score>=800?'#ffd700':score>=600?'#00ff88':score>=400?'#00d4ff':'#ff4757';
+    neonText('结算',W/2,80,'#ffd700',36);
+    neonText('总分: '+score,W/2,140,'#ffd700',28);
+    neonText('评级: '+rating,W/2,190,ratingCol,40);
+    const acc=totalShots>0?Math.round(totalHits/totalShots*100):0;
+    neonText('命中率: '+acc+'%',W/2,235,'#00d4ff',18);
+    // per-round scores
+    ctx.fillStyle='#888';ctx.font='12px Arial';ctx.textAlign='center';
+    for(let i=0;i<roundScores.length;i++){
+      const rx=W/2-135+(i%5)*68,ry=270+Math.floor(i/5)*22;
+      ctx.fillStyle=roundScores[i]>=70?'#ffd700':roundScores[i]>0?'#00d4ff':'#ff4757';
+      ctx.fillText('R'+(i+1)+': '+roundScores[i],rx,ry);
+    }
+    if(score>hiScore){hiScore=score;localStorage.setItem('archery_hi',hiScore);}
+    neonText('最高分: '+hiScore,W/2,340,'#00ff88',16);
+    neonText('按任意键重玩',W/2,380,'#00ff88',16);
+  }
+  ctx.restore();
+}
+
+function loop(ts){dt=Math.min((ts-lastTime)/1000,0.05);lastTime=ts;update();draw();requestAnimationFrame(loop);}
+
+// --- Input ---
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  mouseX=(e.clientX-rect.left)*(W/rect.width);
+  mouseY=(e.clientY-rect.top)*(H/rect.height);
+});
+canvas.addEventListener('mousedown',e=>{
+  if(state==='playing'&&roundPhase==='aim'){charging=true;chargeTime=0;getAC();}
+});
+canvas.addEventListener('mouseup',e=>{
+  if(state==='playing'&&roundPhase==='aim'&&charging){shoot();}
+  charging=false;
+});
+canvas.addEventListener('mouseleave',()=>{if(charging&&state==='playing'&&roundPhase==='aim')shoot();charging=false;});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(state==='playing'){state='paused';}
+    else if(state==='paused'){state='playing';lastTime=performance.now();}
+    return;
+  }
+  if(state==='menu'||state==='results'){startGame();return;}
+});
+
+requestAnimationFrame(ts=>{lastTime=ts;requestAnimationFrame(loop);});
+</script>
+</body>
+</html>

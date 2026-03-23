@@ -33,7 +33,7 @@ export function LeftPanel() {
           <ThemeToggle />
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-          Dance Game Live
+          Stickman Game Live
         </p>
 
         <div className="flex items-center gap-3 mt-2">

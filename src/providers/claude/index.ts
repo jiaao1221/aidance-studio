@@ -1,72 +1,6 @@
 import type { AgentProvider, AgentRequest, AgentChunk, AgentResponse } from '../types';
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:3001/ws';
-
-let ws: WebSocket | null = null;
-let wsReady: Promise<void> | null = null;
-const pendingRequests = new Map<string, {
-  resolve: (resp: AgentResponse) => void;
-  reject: (err: Error) => void;
-  onChunk: (chunk: AgentChunk) => void;
-  content: string;
-}>();
-
-function getWs(): Promise<WebSocket> {
-  if (ws && ws.readyState === WebSocket.OPEN) return Promise.resolve(ws);
-  if (ws && ws.readyState === WebSocket.CONNECTING) return wsReady!.then(() => ws!);
-
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(WS_URL);
-    ws = socket;
-
-    wsReady = new Promise<void>((res) => {
-      socket.onopen = () => { res(); resolve(socket); };
-    });
-
-    socket.onerror = () => {
-      reject(new Error('无法连接到后端服务，请确认 server 已启动'));
-    };
-
-    socket.onclose = () => {
-      ws = null;
-      wsReady = null;
-      // Reject all pending requests
-      for (const [id, req] of pendingRequests) {
-        req.reject(new Error('WebSocket 连接已断开'));
-        pendingRequests.delete(id);
-      }
-    };
-
-    socket.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        const pending = pendingRequests.get(msg.requestId);
-        if (!pending) return;
-
-        switch (msg.type) {
-          case 'chunk':
-            pending.content += msg.content;
-            pending.onChunk({ type: msg.chunkType, content: msg.content });
-            break;
-          case 'done':
-            pendingRequests.delete(msg.requestId);
-            pending.resolve({
-              role: msg.role,
-              status: msg.status,
-              content: msg.content,
-              deliverable: msg.deliverable,
-              metadata: msg.metadata,
-            });
-            break;
-          case 'error':
-            pendingRequests.delete(msg.requestId);
-            pending.reject(new Error(msg.message));
-            break;
-        }
-      } catch { /* ignore parse errors */ }
-    };
-  });
-}
+const API_BASE = import.meta.env.VITE_API_BASE || '';
 
 let reqCounter = 0;
 
@@ -78,28 +12,67 @@ export class ClaudeProvider implements AgentProvider {
     onChunk: (chunk: AgentChunk) => void,
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
-    const socket = await getWs();
     const requestId = `req_${Date.now()}_${++reqCounter}`;
 
-    return new Promise<AgentResponse>((resolve, reject) => {
-      pendingRequests.set(requestId, { resolve, reject, onChunk, content: '' });
-
-      // Handle abort
-      if (signal) {
-        signal.addEventListener('abort', () => {
-          socket.send(JSON.stringify({ type: 'abort', requestId }));
-          pendingRequests.delete(requestId);
-          reject(new DOMException('Aborted', 'AbortError'));
-        }, { once: true });
-      }
-
-      socket.send(JSON.stringify({
+    const resp = await fetch(`${API_BASE}/api/invoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         type: 'agent_invoke',
         requestId,
         role: request.role,
         prompt: request.prompt,
         context: request.context,
-      }));
+      }),
+      signal,
     });
+
+    if (!resp.ok) {
+      throw new Error(`后端请求失败: ${resp.status} ${resp.statusText}`);
+    }
+
+    const reader = resp.body?.getReader();
+    if (!reader) throw new Error('无法读取响应流');
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let result: AgentResponse | null = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const msg = JSON.parse(line.slice(6));
+          switch (msg.type) {
+            case 'chunk':
+              onChunk({ type: msg.chunkType, content: msg.content });
+              break;
+            case 'done':
+              result = {
+                role: msg.role,
+                status: msg.status,
+                content: msg.content,
+                deliverable: msg.deliverable,
+                metadata: msg.metadata,
+              };
+              break;
+            case 'error':
+              throw new Error(msg.message);
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message !== 'Unexpected end of JSON input') throw e;
+        }
+      }
+    }
+
+    if (!result) throw new Error('未收到完成响应');
+    return result;
   }
 }

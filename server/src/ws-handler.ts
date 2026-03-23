@@ -40,7 +40,7 @@ async function handleAgentInvoke(ws: WebSocket, msg: ClientMessage & { type: 'ag
 
   try {
     const streamFn = getStreamFn(role);
-    fullContent = await streamFn(system, userMessage, {
+    const streamResult = await streamFn(system, userMessage, {
       onText: (text) => {
         send(ws, { type: 'chunk', requestId, chunkType: 'text', content: text });
       },
@@ -49,6 +49,7 @@ async function handleAgentInvoke(ws: WebSocket, msg: ClientMessage & { type: 'ag
         send(ws, { type: 'error', requestId, message: err.message, code: 'STREAM_ERROR' });
       },
     }, ac.signal);
+    fullContent = typeof streamResult === 'string' ? streamResult : streamResult.text;
 
     // For dev agent, extract HTML and write to sandbox
     let metadata: Record<string, unknown> | undefined;
@@ -104,6 +105,7 @@ export function handleWsConnection(ws: WebSocket) {
   console.log('[WS] 客户端已连接');
 
   ws.on('message', (data) => {
+    console.log('[WS] 收到消息:', data.toString().substring(0, 200));
     try {
       const msg = JSON.parse(data.toString()) as ClientMessage;
 
@@ -127,8 +129,8 @@ export function handleWsConnection(ws: WebSocket) {
     }
   });
 
-  ws.on('close', () => {
-    console.log('[WS] 客户端已断开');
+  ws.on('close', (code, reason) => {
+    console.log(`[WS] 客户端已断开, code: ${code}, reason: ${reason?.toString() || 'none'}`);
     // Abort all active requests for this connection
     for (const [id, ac] of activeRequests) {
       ac.abort();

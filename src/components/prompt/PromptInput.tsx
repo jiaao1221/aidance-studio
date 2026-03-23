@@ -2,6 +2,7 @@ import { useStore } from '@/store';
 
 export function PromptInput() {
   const initialPrompt = useStore((s) => s.initialPrompt);
+  const setInitialPrompt = useStore((s) => s.setInitialPrompt);
   const iterationPrompt = useStore((s) => s.iterationPrompt);
   const setIterationPrompt = useStore((s) => s.setIterationPrompt);
   const isRunning = useStore((s) => s.isRunning);
@@ -14,8 +15,10 @@ export function PromptInput() {
         </h2>
         <textarea
           value={initialPrompt}
-          readOnly
-          className="w-full h-24 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-gray-600 dark:text-gray-400 font-mono text-xs focus:outline-none resize-none shadow-inner"
+          onChange={(e) => setInitialPrompt(e.target.value)}
+          disabled={isRunning}
+          className="w-full h-24 bg-white dark:bg-[#0A0B10] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-gray-900 dark:text-gray-200 font-mono text-xs focus:outline-none focus:border-lightpurple dark:focus:border-darkpurple transition-all resize-none shadow-sm dark:shadow-inner"
+          placeholder="选择游戏 SKILL 自动填充，或手动输入需求..."
         />
       </div>
 
